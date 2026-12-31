@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.dayform.app.update.AppUpdater
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -36,7 +37,7 @@ data class UserPreferences(
     val customDayStartHour: Int = 0, // 0..6
     val appLockEnabled: Boolean = false,
     val appLockPinHash: String = "",
-    val updateUrl: String = ""
+    val updateUrl: String = AppUpdater.DEFAULT_GITHUB_UPDATE_URL
 ) {
     val fontScale: Float
         get() = FontSizeOption.entries.firstOrNull { it.name == fontSizeOption }?.scale ?: 1.0f
@@ -73,7 +74,7 @@ class UserPreferencesRepository(private val context: Context) {
             customDayStartHour = prefs[Keys.CUSTOM_DAY_START_HOUR] ?: 0,
             appLockEnabled = prefs[Keys.APP_LOCK_ENABLED] ?: false,
             appLockPinHash = prefs[Keys.APP_LOCK_PIN_HASH] ?: "",
-            updateUrl = prefs[Keys.UPDATE_URL] ?: ""
+            updateUrl = prefs[Keys.UPDATE_URL]?.takeIf { it.isNotBlank() } ?: AppUpdater.DEFAULT_GITHUB_UPDATE_URL
         )
     }
 

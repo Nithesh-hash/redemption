@@ -5,11 +5,15 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
+import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.dayform.app.academic.VitAcademicDeduplicator
 import com.dayform.app.academic.VitWinter2027Seed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 @Database(
     entities = [
@@ -123,7 +127,18 @@ abstract class DayFormDatabase : RoomDatabase() {
             }
         }
 
+        private val seedMutex = Mutex()
+
         suspend fun seedVitWinter2027IfEmpty(db: DayFormDatabase) {
+            seedMutex.withLock {
+                db.withTransaction {
+                    seedVitWinter2027Locked(db)
+                    deduplicateVitAcademicDataLocked(db)
+                }
+            }
+        }
+
+        private suspend fun seedVitWinter2027Locked(db: DayFormDatabase) {
             val dao = db.academicDao()
             if (dao.getSemestersOnce().isEmpty()) {
                 val semId = dao.insertSemester(VitWinter2027Seed.defaultSemester())
@@ -144,6 +159,33 @@ abstract class DayFormDatabase : RoomDatabase() {
             }
         }
 
+        private suspend fun deduplicateVitAcademicDataLocked(db: DayFormDatabase) {
+            val dao = db.academicDao()
+
+            val slotPlan = VitAcademicDeduplicator.planClassSlotDeduplication(dao.getClassSlotsOnce())
+            slotPlan.attendanceRemaps.forEach { (keepId, dupIds) ->
+                if (dupIds.isNotEmpty()) {
+                    dao.remapAttendanceSlotIds(keepId, dupIds)
+                }
+            }
+            slotPlan.deleteSlotIds.chunked(500).forEach { dao.deleteClassSlotsByIds(it) }
+
+            val datePlan = VitAcademicDeduplicator.planImportantDateDeduplication(dao.getImportantDatesOnce())
+            datePlan.updates.forEach { dao.updateImportantDate(it) }
+            datePlan.deleteIds.chunked(500).forEach { dao.deleteImportantDatesByIds(it) }
+
+            val dupCourseIds = VitAcademicDeduplicator.planCourseDeduplication(dao.getCoursesOnce())
+            dupCourseIds.chunked(500).forEach { dao.deleteCoursesByIds(it) }
+
+            val syllabusPlan = VitAcademicDeduplicator.planSyllabusDeduplication(dao.getSyllabusModulesOnce())
+            syllabusPlan.updates.forEach { dao.updateSyllabusModule(it) }
+            syllabusPlan.deleteIds.chunked(500).forEach { dao.deleteSyllabusModulesByIds(it) }
+
+            val internalPlan = VitAcademicDeduplicator.planInternalDeduplication(dao.getInternalItemsOnce())
+            internalPlan.updates.forEach { dao.updateInternalItem(it) }
+            internalPlan.deleteIds.chunked(500).forEach { dao.deleteInternalItemsByIds(it) }
+        }
+
         fun build(context: Context): DayFormDatabase {
             lateinit var instance: DayFormDatabase
             instance = Room.databaseBuilder(
@@ -156,8 +198,15 @@ abstract class DayFormDatabase : RoomDatabase() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)
                         CoroutineScope(Dispatchers.IO).launch {
-                            instance.categoryDao().insertAll(DEFAULT_CATEGORIES)
-                            seedVitWinter2027IfEmpty(instance)
+                            seedMutex.withLock {
+                                instance.withTransaction {
+                                    if (instance.categoryDao().getAllOnce().isEmpty()) {
+                                        instance.categoryDao().insertAll(DEFAULT_CATEGORIES)
+                                    }
+                                    seedVitWinter2027Locked(instance)
+                                    deduplicateVitAcademicDataLocked(instance)
+                                }
+                            }
                         }
                     }
 

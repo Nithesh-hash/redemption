@@ -579,7 +579,9 @@ fun AppUpdateScreen(
     val scope = rememberCoroutineScope()
     val accent = LocalDayFormTokens.current.primaryAccent
     val versionInfo = remember { AppUpdater.getCurrentVersion(context) }
-    var urlText by remember(savedUpdateUrl) { mutableStateOf(savedUpdateUrl) }
+    var urlText by remember(savedUpdateUrl) {
+        mutableStateOf(savedUpdateUrl.ifBlank { AppUpdater.DEFAULT_GITHUB_UPDATE_URL })
+    }
     var isWorking by remember { mutableStateOf(false) }
     var statusText by remember { mutableStateOf<String?>(null) }
     var lastAutoBackupTs by remember { mutableStateOf(AppUpdater.getLastAutoBackupTimestamp(context)) }
@@ -715,7 +717,7 @@ fun AppUpdateScreen(
                     Text("Option 2: One-Tap Update From URL", style = MaterialTheme.typography.titleMedium)
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        "Save a local Wi-Fi or release APK URL once, then tap Download & Update whenever new changes are published.",
+                        "Default points to your GitHub Releases latest Redemption.apk (upload Redemption.apk to GitHub Releases), or paste a local Wi-Fi URL.",
                         style = MaterialTheme.typography.bodySmall,
                         color = DayFormColors.TextSecondary
                     )
@@ -724,7 +726,7 @@ fun AppUpdateScreen(
                         value = urlText,
                         onValueChange = { urlText = it },
                         label = { Text("APK Update URL") },
-                        placeholder = { Text("http://192.168.1.x:8080/redemption.apk") },
+                        placeholder = { Text(AppUpdater.DEFAULT_GITHUB_UPDATE_URL) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )

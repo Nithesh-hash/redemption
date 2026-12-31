@@ -340,6 +340,12 @@ interface AcademicDao {
     @Delete
     suspend fun deleteClassSlot(slot: AcademicClassSlotEntity)
 
+    @Query("DELETE FROM academic_class_slots WHERE id IN (:ids)")
+    suspend fun deleteClassSlotsByIds(ids: List<Long>)
+
+    @Query("UPDATE academic_attendance SET classSlotId = :keepId WHERE classSlotId IN (:dupIds)")
+    suspend fun remapAttendanceSlotIds(keepId: Long, dupIds: List<Long>)
+
     @Query("SELECT * FROM academic_exceptions ORDER BY date ASC")
     fun observeExceptions(): Flow<List<AcademicExceptionEntity>>
 
@@ -421,6 +427,9 @@ interface AcademicDao {
     @Delete
     suspend fun deleteImportantDate(item: AcademicImportantDateEntity)
 
+    @Query("DELETE FROM academic_important_dates WHERE id IN (:ids)")
+    suspend fun deleteImportantDatesByIds(ids: List<Long>)
+
     @Query("DELETE FROM academic_important_dates")
     suspend fun clearImportantDates()
 
@@ -432,6 +441,9 @@ interface AcademicDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAllCourses(items: List<AcademicCourseEntity>)
+
+    @Query("DELETE FROM academic_courses WHERE id IN (:ids)")
+    suspend fun deleteCoursesByIds(ids: List<Long>)
 
     @Query("DELETE FROM academic_courses")
     suspend fun clearCourses()
@@ -448,6 +460,9 @@ interface AcademicDao {
     @Update
     suspend fun updateSyllabusModule(item: AcademicSyllabusModuleEntity)
 
+    @Query("DELETE FROM academic_syllabus_modules WHERE id IN (:ids)")
+    suspend fun deleteSyllabusModulesByIds(ids: List<Long>)
+
     @Query("DELETE FROM academic_syllabus_modules")
     suspend fun clearSyllabusModules()
 
@@ -462,6 +477,9 @@ interface AcademicDao {
 
     @Update
     suspend fun updateInternalItem(item: AcademicInternalItemEntity)
+
+    @Query("DELETE FROM academic_internal_items WHERE id IN (:ids)")
+    suspend fun deleteInternalItemsByIds(ids: List<Long>)
 
     @Query("DELETE FROM academic_internal_items")
     suspend fun clearInternalItems()

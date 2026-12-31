@@ -21,6 +21,9 @@ data class AppVersionInfo(
 
 object AppUpdater {
 
+    const val DEFAULT_GITHUB_UPDATE_URL =
+        "https://github.com/Nithesh-hash/redemption/releases/latest/download/Redemption.apk"
+
     fun getCurrentVersion(context: Context): AppVersionInfo {
         val pkgInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             context.packageManager.getPackageInfo(
@@ -97,22 +100,51 @@ object AppUpdater {
         }
         val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
         val outFile = File(updatesDir, "redemption_update.apk")
-        val conn = (URL(cleanUrl).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 30_000
-            instanceFollowRedirects = true
-        }
-        conn.connect()
-        if (conn.responseCode !in 200..299) {
-            error("Download failed (HTTP ${conn.responseCode}).")
-        }
-        conn.inputStream.use { input ->
-            outFile.outputStream().use { output ->
-                input.copyTo(output)
+
+        var currentUrl = URL(cleanUrl)
+        var conn: HttpURLConnection? = null
+        var redirects = 0
+        try {
+            while (true) {
+                val connection = (currentUrl.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15_000
+                    readTimeout = 45_000
+                    instanceFollowRedirects = false
+                    setRequestProperty("User-Agent", "Redemption-Android")
+                }
+                connection.connect()
+                val code = connection.responseCode
+                if (code in listOf(301, 302, 303, 307, 308)) {
+                    val location = connection.getHeaderField("Location")
+                        ?: error("Redirect location missing (HTTP $code).")
+                    connection.disconnect()
+                    if (++redirects > 8) error("Too many redirects while downloading APK.")
+                    currentUrl = URL(currentUrl, location)
+                    continue
+                }
+                conn = connection
+                if (code !in 200..299) {
+                    error("Download failed (HTTP $code). Verify the GitHub Release asset or Wi-Fi URL.")
+                }
+                break
             }
+            conn.inputStream.use { input ->
+                outFile.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+            }
+        } finally {
+            conn?.disconnect()
         }
-        if (outFile.length() < 100_000L) {
-            error("Downloaded file is not a valid APK.")
+
+        val isZipHeader = outFile.length() >= 4L && outFile.inputStream().use { stream ->
+            val b0 = stream.read()
+            val b1 = stream.read()
+            b0 == 0x50 && b1 == 0x4B // 'PK' signature for valid APK/ZIP
+        }
+        if (outFile.length() < 100_000L || !isZipHeader) {
+            outFile.delete()
+            error("URL did not return a valid APK file. Upload Redemption.apk to GitHub Releases or use a direct .apk link.")
         }
         outFile
     }
