@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "exportedAt": 1767160000000,
+  "preferences": {
+    "onboardingCompleted": true,
+    "accentKey": "burgundy",
+    "fontSizeOption": "MEDIUM",
+    "notificationsEnabled": true,
+    "quietHoursEnabled": true,
+    "quietHoursStart": "22:00",
+    "quietHoursEnd": "07:00",
+    "weekStartDay": 1,
+    "use24HourFormat": false,
+    "customDayStartHour": 0,
+    "appLockEnabled": false,
+    "appLockPinHash": ""
+  },
+  "categories": [
+    { "id": 1, "name": "Personal", "colorKey": "rose", "iconKey": "heart", "isDefault": true, "sortOrder": 0 },
+    { "id": 2, "name": "Education", "colorKey": "cobalt", "iconKey": "school", "isDefault": true, "sortOrder": 1 },
+    { "id": 3, "name": "Work", "colorKey": "burgundy", "iconKey": "work", "isDefault": true, "sortOrder": 2 },
+    { "id": 4, "name": "Health", "colorKey": "forest", "iconKey": "spa", "isDefault": true, "sortOrder": 3 },
+    { "id": 5, "name": "Fitness", "colorKey": "orange", "iconKey": "fitness", "isDefault": true, "sortOrder": 4 },
+    { "id": 6, "name": "Finance", "colorKey": "teal", "iconKey": "finance", "isDefault": true, "sortOrder": 5 },
+    { "id": 7, "name": "Productivity", "colorKey": "mustard", "iconKey": "sparkle", "isDefault": true, "sortOrder": 6 },
+    { "id": 8, "name": "Lifestyle", "colorKey": "lavender", "iconKey": "sun", "isDefault": true, "sortOrder": 7 },
+    { "id": 9, "name": "Social", "colorKey": "cherry", "iconKey": "social", "isDefault": true, "sortOrder": 8 },
+    { "id": 10, "name": "Other", "colorKey": "lavender", "iconKey": "compass", "isDefault": true, "sortOrder": 9 }
+  ],
+  "semesters": [
+    { "id": 1, "name": "Winter 2027", "startDate": "2027-01-04", "endDate": "2027-05-15", "isActive": true, "createdAt": 1767160000000 }
+  ],
+  "timetableVersions": [
+    { "id": 1, "semesterId": 1, "name": "Base Timetable", "isActive": true, "createdAt": 1767160000000 }
+  ],
+  "classSlots": [
+    { "id": 1, "semesterId": 1, "versionId": 1, "courseCode": "ISWE206L", "courseTitle": "Web Technologies (TH)", "slotCode": "A1", "roomNumber": "SJT823", "dayOfWeek": 1, "startTime": "08:00", "endTime": "08:50", "colorKey": "cobalt", "reminderMinutesBefore": 10, "trackAttendance": true },
+    { "id": 2, "semesterId": 1, "versionId": 1, "courseCode": "ISTS202P", "courseTitle": "Quantitative Skills Practice II (SS)", "slotCode": "F1", "roomNumber": "SJT125", "dayOfWeek": 1, "startTime": "09:00", "endTime": "09:50", "colorKey": "teal", "reminderMinutesBefore": 10, "trackAttendance": true },
+    { "id": 3, "semesterId": 1, "versionId": 1, "courseCode": "ISWE407L", "courseTitle": "User Interface and User Experience Design (TH)", "slotCode": "D1", "roomNumber": "SJT104", "dayOfWeek": 1, "startTime": "10:00", "endTime": "10:50", "colorKey": "burgundy", "reminderMinutesBefore": 10, "trackAttendance": true },
+    { "id": 4, "semesterId": 1, "versionId": 1, "courseCode": "ISWE404L", "courseTitle": "Design Patterns (TH)", "slotCode": "TB1", "roomNumber": "SJTG08", "dayOfWeek": 1, "startTime": "11:00", "endTime": "11:50", "colorKey": "forest", "reminderMinutesBefore": 10, "trackAttendance": true },
+    { "id": 5, "semesterId": 1, "versionId": 1, "courseCode": "ISWE401L", "courseTitle": "Embedded Systems and IoT (TH)", "slotCode": "TG1", "roomNumber": "SJT202", "dayOfWeek": 1, "startTime": "12:00", "endTime": "12:50", "colorKey": "orange", "reminderMinutesBefore": 10, "trackAttendance": true },
+
+    { "id": 6, "semesterId": 1, "versionId": 1, "courseCode": "ISWE404L", "courseTitle": "Design Patterns (TH)", "slotCode": "B1", "roomNumber": "SJTG08", "dayOfWeek": 2, "startTime": "08:00", "endTime": "08:50", "colorKey": "forest", "reminderMinutesBefore": 10, "trackAttendance": true },
+    { "id": 7, "semesterId": 1, "versionId": 1, "courseCode": "ISWE401L", "courseTitle": "Embedded Systems and IoT (TH)", "slotCode": "G1", "roomNumber": "SJT202", "dayOfWeek": 2, "startTime": "09:00", "endTime": "09:50", "colorKey": "orange", "reminderMinutesBefore": 10, "trackAttendance": true },
+    { "id": 8, "semesterId": 1, "versionId": 1, "courseCode": "ISWE308L", "courseTitle": "Soft Computing (TH)", "slotCode": "E1", "roomNumber": "SJT125", "dayOfWeek": 2, "startTime": "10:00", "endTime": "10:50", "colorKey": "lavender", "reminderMinutesBefore": 10, "trackAttendance": true },
+    { "id": 9, "semesterId": 1, "versionId": 1, "courseCode": "ISWE405L", "courseTitle": "Network and Information Security (TH)", "slotCode": "TC1", "roomNumber": "SJT208", "dayOfWeek": 2, "startTime": "11:00", "endTime": "11:50", "colorKey": "mustard", "reminderMinutesBefore": 10, "trackAttendance": true },
+    { "id": 10, "semesterId": 1, "versionId": 1, "courseCode": "ISWE401P", "courseTitle": "Embedded Systems and IoT Lab (LO)", "slotCode": "L41+L42", "roomNumber": "SJT212", "dayOfWeek": 2, "startTime": "17:40", "endTime": "19:20", "colorKey": "orange", "reminderMinutesBefore": 10, "trackAttendance": true },
+
+    { "id": 11, "semesterId": 1, "versionId": 1, "courseCode": "ISWE405L", "courseTitle": "Network and Information Security (TH)", "slotCode": "C1", "roomNumber": "SJT208", "dayOfWeek": 3, "startTime": "08:00", "endTime": "08:50", "colorKey": "mustard", "reminderMinutesBefore": 10, "trackAttendance": true },
+    { "id": 12, "semesterId": 1, "versionId": 1, "courseCode": "ISWE206L", "courseTitle": "Web Technologies (TH)", "slotCode": "A1", "roomNumber": "SJT823", "dayOfWeek": 3, "startTime": "09:00", "endTime": "09:50", "colorKey": "cobalt", "reminderMinutesBefore": 10, "trackAttendance": true },
+    { "id": 13, "semesterId": 1, "versionId": 1, "courseCode": "ISTS202P", "courseTitle": "Quantitative Skills Practice II (SS)", "slotCode": "F1", "roomNumber": "SJT125", "dayOfWeek": 3, "startTime": "10:00", "endTime": "10:50", "colorKey": "teal", "reminderMinutesBefore": 10, "trackAttendance": true },
+
+    { "id": 14, "semesterId": 1, "versionId": 1, "courseCode": "ISWE407L", "courseTitle": "User Interface and User Experience Design (TH)", "slotCode": "D1", "roomNumber": "SJT104", "dayOfWeek": 4, "startTime": "08:00", "endTime": "08:50", "colorKey": "burgundy", "reminderMinutesBefore": 10, "trackAttendance": true },
+    { "id": 15, "semesterId": 1, "versionId": 1, "courseCode": "ISWE404L", "courseTitle": "Design Patterns (TH)", "slotCode": "B1", "roomNumber": "SJTG08", "dayOfWeek": 4, "startTime": "09:00", "endTime": "09:50", "colorKey": "forest", "reminderMinutesBefore": 10, "trackAttendance": true },
+    { "id": 16, "semesterId": 1, "versionId": 1, "courseCode": "ISWE401L", "courseTitle": "Embedded Systems and IoT (TH)", "slotCode": "G1", "roomNumber": "SJT202", "dayOfWeek": 4, "startTime": "10:00", "endTime": "10:50", "colorKey": "orange", "reminderMinutesBefore": 10, "trackAttendance": true },
+    { "id": 17, "semesterId": 1, "versionId": 1, "courseCode": "ISWE308L", "courseTitle": "Soft Computing (TH)", "slotCode": "TE1", "roomNumber": "SJT125", "dayOfWeek": 4, "startTime": "11:00", "endTime": "11:50", "colorKey": "lavender", "reminderMinutesBefore": 10, "trackAttendance": true },
+    { "id": 18, "semesterId": 1, "versionId": 1, "courseCode": "ISWE206P", "courseTitle": "Web Technologies Lab (LO)", "slotCode": "L53+L54", "roomNumber": "SJTG17", "dayOfWeek": 4, "startTime": "17:40", "endTime": "19:20", "colorKey": "cobalt", "reminderMinutesBefore": 10, "trackAttendance": true },
+
+    { "id": 19, "semesterId": 1, "versionId": 1, "courseCode": "ISWE308L", "courseTitle": "Soft Computing (TH)", "slotCode": "E1", "roomNumber": "SJT125", "dayOfWeek": 5, "startTime": "08:00", "endTime": "08:50", "colorKey": "lavender", "reminderMinutesBefore": 10, "trackAttendance": true },
+    { "id": 20, "semesterId": 1, "versionId": 1, "courseCode": "ISWE405L", "courseTitle": "Network and Information Security (TH)", "slotCode": "C1", "roomNumber": "SJT208", "dayOfWeek": 5, "startTime": "09:00", "endTime": "09:50", "colorKey": "mustard", "reminderMinutesBefore": 10, "trackAttendance": true },
+    { "id": 21, "semesterId": 1, "versionId": 1, "courseCode": "ISWE206L", "courseTitle": "Web Technologies (TH)", "slotCode": "TA1", "roomNumber": "SJT823", "dayOfWeek": 5, "startTime": "10:00", "endTime": "10:50", "colorKey": "cobalt", "reminderMinutesBefore": 10, "trackAttendance": true },
+    { "id": 22, "semesterId": 1, "versionId": 1, "courseCode": "ISTS202P", "courseTitle": "Quantitative Skills Practice II (SS)", "slotCode": "TF1", "roomNumber": "SJT125", "dayOfWeek": 5, "startTime": "11:00", "endTime": "11:50", "colorKey": "teal", "reminderMinutesBefore": 10, "trackAttendance": true },
+    { "id": 23, "semesterId": 1, "versionId": 1, "courseCode": "ISWE407L", "courseTitle": "User Interface and User Experience Design (TH)", "slotCode": "TD1", "roomNumber": "SJT104", "dayOfWeek": 5, "startTime": "12:00", "endTime": "12:50", "colorKey": "burgundy", "reminderMinutesBefore": 10, "trackAttendance": true },
+    { "id": 24, "semesterId": 1, "versionId": 1, "courseCode": "ISWE407P", "courseTitle": "User Interface and User Experience Design Lab (LO)", "slotCode": "L57+L58", "roomNumber": "SJT217", "dayOfWeek": 5, "startTime": "15:51", "endTime": "17:30", "colorKey": "burgundy", "reminderMinutesBefore": 10, "trackAttendance": true }
+  ]
+}
