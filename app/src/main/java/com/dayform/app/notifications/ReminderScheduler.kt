@@ -330,7 +330,9 @@ class RescheduleAllRemindersWorker(
                     activeVersionId = activeVer?.id,
                     slots = allSlots,
                     exceptions = allExceptions,
-                    importantDates = allImportantDates
+                    importantDates = allImportantDates,
+                    semesterStartDate = activeSem.startDate,
+                    semesterEndDate = activeSem.endDate
                 )
                 if (isHoliday && classes.isEmpty()) continue
                 classes.forEach { slot ->

@@ -123,23 +123,31 @@ fun CalendarScreen(
             activeVersionId = activeVer?.id,
             slots = classSlots,
             exceptions = academicExceptions,
-            importantDates = importantDates
+            importantDates = importantDates,
+            semesterStartDate = activeSem?.startDate,
+            semesterEndDate = activeSem?.endDate
         )
     }
 
-    val activeImportantDatesInMonth = remember(visibleMonth, habits, habitLogs, tasks, activeSem, activeVer, classSlots, importantDates) {
+    val activeImportantDatesInMonth = remember(visibleMonth, habits, habitLogs, tasks, activeSem, activeVer, classSlots, academicExceptions, importantDates) {
         val monthDays = (1..visibleMonth.lengthOfMonth()).map { visibleMonth.atDay(it) }
         val activeHabitsList = habits.filter { !it.isArchived }
         monthDays.associateWith { d ->
             val dIso = DayFormClock.formatIso(d)
             val dImportant = importantDates.filter { dIso in it.startDateIso..it.endDateIso }
-            val dNoClass = dImportant.any { AnalyticsEngine.isNoClassImportantDate(it) }
             val hasHabits = activeHabitsList.any { AnalyticsEngine.isHabitScheduledOn(it, d) }
             val hasTasks = tasks.any { AnalyticsEngine.isTaskScheduledOn(it, d) }
-            val hasClasses = !dNoClass && activeSem != null && classSlots.any {
-                it.semesterId == activeSem.id && (activeVer == null || it.versionId == activeVer.id) && it.dayOfWeek == d.dayOfWeek.value
-            }
-            listOf(hasHabits, hasTasks, hasClasses, dImportant.isNotEmpty())
+            val (_, effectiveDayClasses) = AnalyticsEngine.effectiveClassesForDate(
+                date = d,
+                activeSemesterId = activeSem?.id,
+                activeVersionId = activeVer?.id,
+                slots = classSlots,
+                exceptions = academicExceptions,
+                importantDates = importantDates,
+                semesterStartDate = activeSem?.startDate,
+                semesterEndDate = activeSem?.endDate
+            )
+            listOf(hasHabits, hasTasks, effectiveDayClasses.isNotEmpty(), dImportant.isNotEmpty())
         }
     }
 
@@ -315,10 +323,17 @@ fun CalendarScreen(
                             val summary = AnalyticsEngine.summarizeDay(day, today, habits, habitLogs, tasks, emptyList(), emptyList())
                             val wIso = DayFormClock.formatIso(day)
                             val wImp = importantDates.filter { wIso in it.startDateIso..it.endDateIso }
-                            val wNoClass = wImp.any { AnalyticsEngine.isNoClassImportantDate(it) }
-                            val wClassesCount = if (wNoClass || activeSem == null) 0 else classSlots.count {
-                                it.semesterId == activeSem.id && (activeVer == null || it.versionId == activeVer.id) && it.dayOfWeek == day.dayOfWeek.value
-                            }
+                            val (_, wEffectiveClasses) = AnalyticsEngine.effectiveClassesForDate(
+                                date = day,
+                                activeSemesterId = activeSem?.id,
+                                activeVersionId = activeVer?.id,
+                                slots = classSlots,
+                                exceptions = academicExceptions,
+                                importantDates = importantDates,
+                                semesterStartDate = activeSem?.startDate,
+                                semesterEndDate = activeSem?.endDate
+                            )
+                            val wClassesCount = wEffectiveClasses.size
                             val isSel = day == selectedDate
                             EditorialCard(
                                 containerColor = if (isSel) DayFormColors.SoftYellow else DayFormColors.WarmIvory,

@@ -14,7 +14,7 @@ object VitWinter2027Seed {
         id = 1L,
         name = "Winter Semester 2026-27",
         startDate = "2026-12-02",
-        endDate = "2027-04-30",
+        endDate = "2027-04-16",
         isActive = true
     )
 

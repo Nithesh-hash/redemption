@@ -209,4 +209,51 @@ class AnalyticsEngineTest {
         assertTrue(noClassCat2)
         assertTrue(cat2Classes.isEmpty())
     }
+
+    @Test
+    fun noClassesAfterApril16LastInstructionalDay() {
+        val sem = com.dayform.app.academic.VitWinter2027Seed.defaultSemester()
+        val slots = com.dayform.app.academic.VitWinter2027Seed.defaultClassSlots(1L, 1L)
+        val dates = com.dayform.app.academic.VitWinter2027Seed.IMPORTANT_DATES
+
+        // April 16, 2027 (Friday) IS the last instructional day -> classes show
+        val (noClassApr16, apr16Classes) = AnalyticsEngine.effectiveClassesForDate(
+            date = LocalDate.of(2027, 4, 16),
+            activeSemesterId = sem.id,
+            activeVersionId = 1L,
+            slots = slots,
+            exceptions = emptyList(),
+            importantDates = dates,
+            semesterStartDate = sem.startDate,
+            semesterEndDate = sem.endDate
+        )
+        assertFalse(noClassApr16)
+        assertEquals(6, apr16Classes.size)
+
+        // April 19, 2027 (Monday, after April 16) -> 0 classes shown
+        val (_, apr19Classes) = AnalyticsEngine.effectiveClassesForDate(
+            date = LocalDate.of(2027, 4, 19),
+            activeSemesterId = sem.id,
+            activeVersionId = 1L,
+            slots = slots,
+            exceptions = emptyList(),
+            importantDates = dates,
+            semesterStartDate = sem.startDate,
+            semesterEndDate = sem.endDate
+        )
+        assertTrue(apr19Classes.isEmpty())
+
+        // Even if an un-migrated semester endDate was still 2027-04-30, ImportantDate cutoff stops classes after Apr 16
+        val (_, apr21LegacyEnd) = AnalyticsEngine.effectiveClassesForDate(
+            date = LocalDate.of(2027, 4, 21),
+            activeSemesterId = sem.id,
+            activeVersionId = 1L,
+            slots = slots,
+            exceptions = emptyList(),
+            importantDates = dates,
+            semesterStartDate = "2026-12-02",
+            semesterEndDate = "2027-04-30"
+        )
+        assertTrue(apr21LegacyEnd.isEmpty())
+    }
 }

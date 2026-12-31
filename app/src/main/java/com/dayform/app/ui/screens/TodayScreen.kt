@@ -167,7 +167,9 @@ fun TodayScreen(
             activeVersionId = activeVer?.id,
             slots = classSlots,
             exceptions = academicExceptions,
-            importantDates = importantDates
+            importantDates = importantDates,
+            semesterStartDate = activeSem?.startDate,
+            semesterEndDate = activeSem?.endDate
         )
     }
 

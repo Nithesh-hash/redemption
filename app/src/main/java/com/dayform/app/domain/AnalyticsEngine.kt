@@ -489,10 +489,22 @@ object AnalyticsEngine {
         activeVersionId: Long?,
         slots: List<AcademicClassSlotEntity>,
         exceptions: List<AcademicExceptionEntity>,
-        importantDates: List<AcademicImportantDateEntity> = emptyList()
+        importantDates: List<AcademicImportantDateEntity> = emptyList(),
+        semesterStartDate: String? = null,
+        semesterEndDate: String? = null
     ): Pair<Boolean, List<AcademicClassSlotEntity>> {
         if (activeSemesterId == null) return false to emptyList()
         val dateIso = DayFormClock.formatIso(date)
+        if (semesterStartDate != null && dateIso < semesterStartDate) {
+            return false to emptyList()
+        }
+        val lastInstructionalIso = importantDates
+            .firstOrNull { it.title.contains("Last instructional day", ignoreCase = true) }
+            ?.endDateIso
+        val effectiveEndIso = listOfNotNull(semesterEndDate, lastInstructionalIso).minOrNull()
+        if (effectiveEndIso != null && dateIso > effectiveEndIso) {
+            return false to emptyList()
+        }
         val noClassImportant = importantDates.any {
             dateIso in it.startDateIso..it.endDateIso && isNoClassImportantDate(it)
         }

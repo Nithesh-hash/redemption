@@ -162,6 +162,10 @@ abstract class DayFormDatabase : RoomDatabase() {
         private suspend fun deduplicateVitAcademicDataLocked(db: DayFormDatabase) {
             val dao = db.academicDao()
 
+            dao.getSemestersOnce()
+                .filter { it.name == "Winter Semester 2026-27" && it.endDate > "2027-04-16" }
+                .forEach { sem -> dao.updateSemester(sem.copy(endDate = "2027-04-16")) }
+
             val slotPlan = VitAcademicDeduplicator.planClassSlotDeduplication(dao.getClassSlotsOnce())
             slotPlan.attendanceRemaps.forEach { (keepId, dupIds) ->
                 if (dupIds.isNotEmpty()) {
