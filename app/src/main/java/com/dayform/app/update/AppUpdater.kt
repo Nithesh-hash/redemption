@@ -22,7 +22,7 @@ data class AppVersionInfo(
 object AppUpdater {
 
     const val DEFAULT_GITHUB_UPDATE_URL =
-        "https://github.com/Nithesh-hash/redemption/releases/latest/download/Redemption.apk"
+        "https://github.com/Nithesh-hash/redemption/releases/latest/download/app-debug.apk"
 
     fun getCurrentVersion(context: Context): AppVersionInfo {
         val pkgInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -104,6 +104,7 @@ object AppUpdater {
         var currentUrl = URL(cleanUrl)
         var conn: HttpURLConnection? = null
         var redirects = 0
+        var triedApiFallback = false
         try {
             while (true) {
                 val connection = (currentUrl.openConnection() as HttpURLConnection).apply {
@@ -121,6 +122,16 @@ object AppUpdater {
                     if (++redirects > 8) error("Too many redirects while downloading APK.")
                     currentUrl = URL(currentUrl, location)
                     continue
+                }
+                if (code == 404 && !triedApiFallback) {
+                    val fallbackUrl = resolveGitHubLatestApkUrl(cleanUrl)
+                    if (fallbackUrl != null && fallbackUrl != currentUrl.toString()) {
+                        connection.disconnect()
+                        triedApiFallback = true
+                        redirects = 0
+                        currentUrl = URL(fallbackUrl)
+                        continue
+                    }
                 }
                 conn = connection
                 if (code !in 200..299) {
@@ -147,6 +158,28 @@ object AppUpdater {
             error("URL did not return a valid APK file. Upload Redemption.apk to GitHub Releases or use a direct .apk link.")
         }
         outFile
+    }
+
+    private fun resolveGitHubLatestApkUrl(rawUrl: String): String? {
+        val match = Regex("""^https?://github\.com/([^/]+)/([^/]+)/releases/.*""")
+            .matchEntire(rawUrl.trim()) ?: return null
+        val (owner, repo) = match.destructured
+        return runCatching {
+            val apiConn = (URL("https://api.github.com/repos/$owner/$repo/releases/latest")
+                .openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 15_000
+                setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("User-Agent", "Redemption-Android")
+            }
+            try {
+                if (apiConn.responseCode !in 200..299) return@runCatching null
+                val body = apiConn.inputStream.bufferedReader().use { it.readText() }
+                Regex(""""browser_download_url"\s*:\s*"([^"]+\.apk)"""").find(body)?.groupValues?.get(1)
+            } finally {
+                apiConn.disconnect()
+            }
+        }.getOrNull()
     }
 
     fun launchInPlaceInstaller(context: Context, apkFile: File): Boolean {

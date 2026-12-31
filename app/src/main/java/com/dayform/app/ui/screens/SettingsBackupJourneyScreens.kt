@@ -717,7 +717,7 @@ fun AppUpdateScreen(
                     Text("Option 2: One-Tap Update From URL", style = MaterialTheme.typography.titleMedium)
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        "Default points to your GitHub Releases latest Redemption.apk (upload Redemption.apk to GitHub Releases), or paste a local Wi-Fi URL.",
+                        "Default points to your GitHub Releases latest app-debug.apk (or paste a local Wi-Fi URL).",
                         style = MaterialTheme.typography.bodySmall,
                         color = DayFormColors.TextSecondary
                     )
