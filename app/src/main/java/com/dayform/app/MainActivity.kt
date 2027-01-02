@@ -21,9 +21,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -358,6 +360,8 @@ private fun DayFormAppShell(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding)
+                    .imePadding()
                     .then(if (!showBottomBar && currentRoute !in hideChromeRoutes) Modifier.statusBarsPadding() else Modifier)
             ) {
                 NavHost(
@@ -466,6 +470,7 @@ private fun DayFormAppShell(
                     ) { backStack ->
                         val habitId = backStack.arguments?.getString("habitId")?.toLongOrNull()
                         val habits by vm.habits.collectAsStateWithLifecycle()
+                        val prefs by vm.preferences.collectAsStateWithLifecycle()
                         val today by vm.today.collectAsStateWithLifecycle()
                         val categories by vm.categories.collectAsStateWithLifecycle()
                         val existing = habits.firstOrNull { it.id == habitId }
@@ -473,6 +478,7 @@ private fun DayFormAppShell(
                             existingHabit = existing,
                             today = today,
                             categories = categories,
+                            use24Hour = prefs.use24HourFormat,
                             onBack = { navController.popBackStack() },
                             onSave = vm::saveHabit
                         )
@@ -539,6 +545,7 @@ private fun DayFormAppShell(
                         val taskId = backStack.arguments?.getString("taskId")?.toLongOrNull()
                         val initialRec = backStack.arguments?.getBoolean("isRecurring") ?: false
                         val tasks by vm.tasks.collectAsStateWithLifecycle()
+                        val prefs by vm.preferences.collectAsStateWithLifecycle()
                         val subtasks by vm.subtasks.collectAsStateWithLifecycle()
                         val today by vm.today.collectAsStateWithLifecycle()
                         val categories by vm.categories.collectAsStateWithLifecycle()
@@ -552,6 +559,7 @@ private fun DayFormAppShell(
                             today = today,
                             categories = categories,
                             customLists = customLists,
+                            use24Hour = prefs.use24HourFormat,
                             onBack = { navController.popBackStack() },
                             onSave = vm::saveTaskWithSubtasks,
                             onDelete = vm::deleteTask

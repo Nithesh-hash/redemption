@@ -75,7 +75,9 @@ import com.dayform.app.domain.DayFormClock
 import com.dayform.app.ui.components.EditorialBackdrop
 import com.dayform.app.ui.components.EditorialCard
 import com.dayform.app.ui.components.EditorialEmptyState
+import com.dayform.app.ui.components.EditorialRemindersEditor
 import com.dayform.app.ui.components.EditorialTag
+import com.dayform.app.ui.components.EditorialTimePickerDialog
 import com.dayform.app.ui.theme.DayFormColors
 import com.dayform.app.ui.theme.LocalDayFormTokens
 import java.time.LocalDate
@@ -427,6 +429,7 @@ fun TaskEditScreen(
     today: LocalDate,
     categories: List<CategoryEntity>,
     customLists: List<CustomTaskListEntity>,
+    use24Hour: Boolean = false,
     onBack: () -> Unit,
     onSave: (TaskEntity, List<String>) -> Unit,
     onDelete: ((TaskEntity) -> Unit)? = null
@@ -457,7 +460,7 @@ fun TaskEditScreen(
             existingTask?.let { addAll(AnalyticsEngine.parseStringList(it.remindersJson)) }
         }
     }
-    var newReminder by remember { mutableStateOf("09:00") }
+    var showDueTimePicker by remember { mutableStateOf(false) }
     val subtaskDrafts = remember(existingSubtasks) {
         mutableStateListOf<String>().apply { addAll(existingSubtasks.map { it.title }) }
     }
@@ -545,7 +548,7 @@ fun TaskEditScreen(
             EditorialCard {
                 Text("SCHEDULE & RECURRENCE", style = MaterialTheme.typography.labelMedium, color = accent)
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = dueDate,
                         onValueChange = { dueDate = it },
@@ -553,13 +556,42 @@ fun TaskEditScreen(
                         singleLine = true,
                         modifier = Modifier.weight(1.2f)
                     )
-                    OutlinedTextField(
-                        value = dueTime,
-                        onValueChange = { dueTime = it },
-                        label = { Text("Time (HH:mm)") },
-                        singleLine = true,
-                        modifier = Modifier.weight(0.8f)
-                    )
+                    Surface(
+                        onClick = { showDueTimePicker = true },
+                        shape = RoundedCornerShape(12.dp),
+                        color = DayFormColors.PaperCream,
+                        border = BorderStroke(1.dp, DayFormColors.Hairline),
+                        modifier = Modifier
+                            .weight(0.85f)
+                            .height(56.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column {
+                                Text("Time", style = MaterialTheme.typography.labelSmall, color = DayFormColors.TextSecondary)
+                                Text(
+                                    text = if (dueTime.isBlank()) "Pick" else DayFormClock.formatTime(dueTime, use24Hour),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = DayFormColors.TextPrimary
+                                )
+                            }
+                            if (dueTime.isNotBlank()) {
+                                IconButton(
+                                    onClick = { dueTime = "" },
+                                    modifier = Modifier.size(24.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Close, contentDescription = "Clear time", modifier = Modifier.size(16.dp))
+                                }
+                            } else {
+                                Icon(Icons.Rounded.Schedule, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
@@ -650,25 +682,12 @@ fun TaskEditScreen(
             EditorialCard {
                 Text("REMINDERS", style = MaterialTheme.typography.labelMedium, color = accent)
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = newReminder,
-                        onValueChange = { newReminder = it },
-                        label = { Text("HH:mm") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Button(onClick = {
-                        if (Regex("""^\d{2}:\d{2}$""").matches(newReminder.trim()) && newReminder.trim() !in reminders) {
-                            reminders.add(newReminder.trim())
-                        }
-                    }) { Text("Add") }
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    reminders.forEach { r ->
-                        FilterChip(selected = true, onClick = { reminders.remove(r) }, label = { Text("$r ×") })
-                    }
-                }
+                EditorialRemindersEditor(
+                    reminders = reminders,
+                    use24Hour = use24Hour,
+                    accentColor = accent,
+                    defaultPickTime = dueTime.ifBlank { "09:00" }
+                )
             }
 
             Button(
@@ -705,5 +724,19 @@ fun TaskEditScreen(
             }
             Spacer(modifier = Modifier.height(24.dp))
         }
+    }
+
+    if (showDueTimePicker) {
+        EditorialTimePickerDialog(
+            initialTime24 = dueTime.ifBlank { "09:00" },
+            use24Hour = use24Hour,
+            title = "Select Task Time",
+            accentColor = accent,
+            onDismiss = { showDueTimePicker = false },
+            onConfirm = { picked ->
+                dueTime = picked
+                showDueTimePicker = false
+            }
+        )
     }
 }

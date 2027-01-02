@@ -81,6 +81,7 @@ import com.dayform.app.ui.components.EditorialCard
 import com.dayform.app.ui.components.EditorialColorSwatchRow
 import com.dayform.app.ui.components.EditorialEmptyState
 import com.dayform.app.ui.components.EditorialIcons
+import com.dayform.app.ui.components.EditorialRemindersEditor
 import com.dayform.app.ui.components.EditorialSectionHeader
 import com.dayform.app.ui.components.EditorialTag
 import com.dayform.app.ui.theme.DayFormColors
@@ -442,6 +443,7 @@ fun HabitEditScreen(
     existingHabit: HabitEntity?,
     today: LocalDate,
     categories: List<CategoryEntity>,
+    use24Hour: Boolean = false,
     onBack: () -> Unit,
     onSave: (HabitEntity) -> Unit
 ) {
@@ -479,7 +481,6 @@ fun HabitEditScreen(
             existingHabit?.let { addAll(AnalyticsEngine.parseStringList(it.remindersJson)) }
         }
     }
-    var newReminderText by remember { mutableStateOf("08:00") }
     val accentPair = DayFormColors.accentByKey(colorKey)
 
     EditorialBackdrop(topAccent = accentPair.accent) {
@@ -690,38 +691,12 @@ fun HabitEditScreen(
             EditorialCard {
                 Text("REMINDERS & NOTES", style = MaterialTheme.typography.labelMedium, color = accentPair.accent)
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = newReminderText,
-                        onValueChange = { newReminderText = it },
-                        label = { Text("Time (HH:mm)") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Button(
-                        onClick = {
-                            if (Regex("""^\d{2}:\d{2}$""").matches(newReminderText.trim()) && newReminderText.trim() !in reminders) {
-                                reminders.add(newReminderText.trim())
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = accentPair.accent)
-                    ) {
-                        Text("Add")
-                    }
-                }
-                if (reminders.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        reminders.forEach { r ->
-                            FilterChip(
-                                selected = true,
-                                onClick = { reminders.remove(r) },
-                                label = { Text("$r ×") },
-                                leadingIcon = { Icon(Icons.Rounded.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                            )
-                        }
-                    }
-                }
+                EditorialRemindersEditor(
+                    reminders = reminders,
+                    use24Hour = use24Hour,
+                    accentColor = accentPair.accent,
+                    defaultPickTime = "08:00"
+                )
                 Spacer(modifier = Modifier.height(10.dp))
                 OutlinedTextField(
                     value = notes,

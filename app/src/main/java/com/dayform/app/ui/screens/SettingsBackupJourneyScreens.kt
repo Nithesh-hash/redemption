@@ -93,6 +93,7 @@ import com.dayform.app.ui.components.EditorialColorSwatchRow
 import com.dayform.app.ui.components.EditorialEmptyState
 import com.dayform.app.ui.components.EditorialSectionHeader
 import com.dayform.app.ui.components.EditorialTag
+import com.dayform.app.ui.components.EditorialTimePickerDialog
 import com.dayform.app.ui.theme.DayFormColors
 import com.dayform.app.ui.theme.LocalDayFormTokens
 import com.dayform.app.ui.theme.PlayfairDisplayFamily
@@ -123,6 +124,8 @@ fun SettingsScreen(
     val accent = LocalDayFormTokens.current.primaryAccent
     var quietStart by remember(prefs.quietHoursStart) { mutableStateOf(prefs.quietHoursStart) }
     var quietEnd by remember(prefs.quietHoursEnd) { mutableStateOf(prefs.quietHoursEnd) }
+    var showQuietStartPicker by remember { mutableStateOf(false) }
+    var showQuietEndPicker by remember { mutableStateOf(false) }
     var showPinDialog by remember { mutableStateOf(false) }
 
     var hasNotifPerm by remember {
@@ -236,24 +239,31 @@ fun SettingsScreen(
                         )
                     }
                     if (prefs.quietHoursEnabled) {
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(
-                                value = quietStart,
-                                onValueChange = { quietStart = it },
-                                label = { Text("Start") },
-                                singleLine = true,
+                            Surface(
+                                onClick = { showQuietStartPicker = true },
+                                shape = RoundedCornerShape(12.dp),
+                                color = DayFormColors.PaperCream,
+                                border = BorderStroke(1.dp, DayFormColors.Hairline),
                                 modifier = Modifier.weight(1f)
-                            )
-                            OutlinedTextField(
-                                value = quietEnd,
-                                onValueChange = { quietEnd = it },
-                                label = { Text("End") },
-                                singleLine = true,
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                                    Text("Start", style = MaterialTheme.typography.labelSmall, color = DayFormColors.TextSecondary)
+                                    Text(DayFormClock.formatTime(quietStart, prefs.use24HourFormat), style = MaterialTheme.typography.titleMedium)
+                                }
+                            }
+                            Surface(
+                                onClick = { showQuietEndPicker = true },
+                                shape = RoundedCornerShape(12.dp),
+                                color = DayFormColors.PaperCream,
+                                border = BorderStroke(1.dp, DayFormColors.Hairline),
                                 modifier = Modifier.weight(1f)
-                            )
-                            Button(onClick = { onSetQuietHours(true, quietStart.trim(), quietEnd.trim()) }) {
-                                Text("Set")
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                                    Text("End", style = MaterialTheme.typography.labelSmall, color = DayFormColors.TextSecondary)
+                                    Text(DayFormClock.formatTime(quietEnd, prefs.use24HourFormat), style = MaterialTheme.typography.titleMedium)
+                                }
                             }
                         }
                     }
@@ -387,6 +397,36 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (showQuietStartPicker) {
+        EditorialTimePickerDialog(
+            initialTime24 = quietStart,
+            use24Hour = prefs.use24HourFormat,
+            title = "Quiet Hours Start",
+            accentColor = accent,
+            onDismiss = { showQuietStartPicker = false },
+            onConfirm = { picked ->
+                quietStart = picked
+                onSetQuietHours(true, picked, quietEnd)
+                showQuietStartPicker = false
+            }
+        )
+    }
+
+    if (showQuietEndPicker) {
+        EditorialTimePickerDialog(
+            initialTime24 = quietEnd,
+            use24Hour = prefs.use24HourFormat,
+            title = "Quiet Hours End",
+            accentColor = accent,
+            onDismiss = { showQuietEndPicker = false },
+            onConfirm = { picked ->
+                quietEnd = picked
+                onSetQuietHours(true, quietStart, picked)
+                showQuietEndPicker = false
+            }
+        )
     }
 
     if (showPinDialog) {

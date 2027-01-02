@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Book
@@ -38,6 +41,7 @@ import androidx.compose.material.icons.rounded.LocalDrink
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NightsStay
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.School
@@ -47,13 +51,28 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.Work
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDefaults
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import java.util.Locale
+import com.dayform.app.domain.DayFormClock
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -542,5 +561,156 @@ fun EditorialColorSwatchRow(
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EditorialTimePickerDialog(
+    initialTime24: String,
+    use24Hour: Boolean,
+    title: String = "Pick Time",
+    accentColor: Color = DayFormColors.DeepBurgundy,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    val parts = initialTime24.trim().split(":")
+    val initHour = parts.getOrNull(0)?.toIntOrNull()?.coerceIn(0, 23) ?: 9
+    val initMin = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: 0
+    val state = rememberTimePickerState(
+        initialHour = initHour,
+        initialMinute = initMin,
+        is24Hour = use24Hour
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = DayFormColors.WarmIvory,
+        title = {
+            Text(title, style = MaterialTheme.typography.headlineSmall, color = DayFormColors.TextPrimary)
+        },
+        text = {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                TimePicker(
+                    state = state,
+                    colors = TimePickerDefaults.colors(
+                        clockDialColor = DayFormColors.PaperCream,
+                        clockDialSelectedContentColor = DayFormColors.readableOn(accentColor),
+                        clockDialUnselectedContentColor = DayFormColors.TextPrimary,
+                        selectorColor = accentColor,
+                        containerColor = DayFormColors.WarmIvory,
+                        periodSelectorBorderColor = accentColor.copy(alpha = 0.5f),
+                        periodSelectorSelectedContainerColor = accentColor,
+                        periodSelectorUnselectedContainerColor = DayFormColors.PaperCream,
+                        periodSelectorSelectedContentColor = DayFormColors.readableOn(accentColor),
+                        periodSelectorUnselectedContentColor = DayFormColors.TextPrimary,
+                        timeSelectorSelectedContainerColor = DayFormColors.SoftYellow,
+                        timeSelectorUnselectedContainerColor = DayFormColors.PaperCream,
+                        timeSelectorSelectedContentColor = DayFormColors.TextPrimary,
+                        timeSelectorUnselectedContentColor = DayFormColors.TextPrimary
+                    )
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val formatted = String.format(Locale.US, "%02d:%02d", state.hour, state.minute)
+                    onConfirm(formatted)
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = accentColor)
+            ) {
+                Text("Set Time", color = DayFormColors.readableOn(accentColor))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = DayFormColors.TextSecondary)
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun EditorialRemindersEditor(
+    reminders: SnapshotStateList<String>,
+    use24Hour: Boolean,
+    accentColor: Color,
+    defaultPickTime: String = "09:00"
+) {
+    var showPicker by remember { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(
+            onClick = { showPicker = true },
+            colors = ButtonDefaults.buttonColors(
+                containerColor = accentColor,
+                contentColor = DayFormColors.readableOn(accentColor)
+            ),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Rounded.AccessTime, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("+ Pick Reminder Time")
+        }
+
+        Text(
+            text = "Quick presets:",
+            style = MaterialTheme.typography.bodySmall,
+            color = DayFormColors.TextSecondary
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf(
+                "08:00" to "Morning",
+                "13:00" to "Lunch",
+                "18:00" to "Evening",
+                "21:00" to "Night"
+            ).forEach { (hhMm, tag) ->
+                val selected = hhMm in reminders
+                val display = DayFormClock.formatTime(hhMm, use24Hour)
+                FilterChip(
+                    selected = selected,
+                    onClick = {
+                        if (selected) reminders.remove(hhMm) else reminders.add(hhMm)
+                    },
+                    label = { Text("$tag • $display", style = MaterialTheme.typography.labelSmall) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = accentColor.copy(alpha = 0.16f),
+                        selectedLabelColor = accentColor
+                    )
+                )
+            }
+        }
+
+        if (reminders.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                reminders.forEach { r ->
+                    FilterChip(
+                        selected = true,
+                        onClick = { reminders.remove(r) },
+                        label = { Text("${DayFormClock.formatTime(r, use24Hour)} ×") },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp))
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    if (showPicker) {
+        EditorialTimePickerDialog(
+            initialTime24 = reminders.lastOrNull() ?: defaultPickTime,
+            use24Hour = use24Hour,
+            title = "Pick Reminder Time",
+            accentColor = accentColor,
+            onDismiss = { showPicker = false },
+            onConfirm = { picked ->
+                if (picked !in reminders) reminders.add(picked)
+                showPicker = false
+            }
+        )
     }
 }
