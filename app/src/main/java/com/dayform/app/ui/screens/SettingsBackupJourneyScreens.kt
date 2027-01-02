@@ -30,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -90,6 +91,7 @@ import com.dayform.app.domain.DayFormClock
 import com.dayform.app.ui.components.EditorialBackdrop
 import com.dayform.app.ui.components.EditorialCard
 import com.dayform.app.ui.components.EditorialColorSwatchRow
+import com.dayform.app.ui.components.EditorialDeveloperFooter
 import com.dayform.app.ui.components.EditorialEmptyState
 import com.dayform.app.ui.components.EditorialSectionHeader
 import com.dayform.app.ui.components.EditorialTag
@@ -342,59 +344,8 @@ fun SettingsScreen(
             }
 
             // Developer Info Card
-            item {
-                EditorialCard(
-                    containerColor = DayFormColors.PaperCream,
-                    borderColor = DayFormColors.DeepBurgundy.copy(alpha = 0.45f),
-                    accentStripeColor = DayFormColors.DeepBurgundy,
-                    shadowTint = DayFormColors.MustardYellow
-                ) {
-                    Text("DEVELOPER INFO", style = MaterialTheme.typography.labelMedium, color = DayFormColors.DeepBurgundy)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(76.dp)
-                                .border(2.5.dp, DayFormColors.DeepBurgundy, CircleShape)
-                                .padding(3.dp)
-                                .border(1.5.dp, DayFormColors.MustardYellow, CircleShape)
-                                .padding(2.dp)
-                                .clip(CircleShape)
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.dev_nithesh),
-                                contentDescription = "Developer Nithesh Kumar T",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Nithesh Kumar T",
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = DayFormColors.TextPrimary
-                            )
-                            Text(
-                                text = "Developer • Built for his personal use",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = DayFormColors.TextSecondary
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                EditorialTag(text = "Redemption", accentColor = DayFormColors.DeepBurgundy)
-                                EditorialTag(text = "24MIS0319", accentColor = DayFormColors.CobaltBlue)
-                                EditorialTag(text = "VIT Vellore", accentColor = DayFormColors.ForestGreen)
-                            }
-                        }
-                    }
-                }
+            item(key = "settings_dev_footer") {
+                EditorialDeveloperFooter()
             }
         }
     }
@@ -528,6 +479,7 @@ fun BackupRestoreScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -595,6 +547,7 @@ fun BackupRestoreScreen(
                     Text(statusMessage!!, style = MaterialTheme.typography.bodyMedium)
                 }
             }
+            EditorialDeveloperFooter()
         }
     }
 
@@ -826,6 +779,10 @@ fun AppUpdateScreen(
                     }
                 }
             }
+
+            item(key = "update_dev_footer") {
+                EditorialDeveloperFooter()
+            }
         }
     }
 }
@@ -913,6 +870,10 @@ fun ArchivedActivitiesScreen(
                         }
                     }
                 }
+            }
+
+            item(key = "archived_dev_footer") {
+                EditorialDeveloperFooter()
             }
         }
     }
@@ -1090,6 +1051,10 @@ fun Journey2027Screen(
                     )
                 }
             }
+
+            item(key = "journey_dev_footer") {
+                EditorialDeveloperFooter()
+            }
         }
     }
 }
@@ -1234,6 +1199,10 @@ fun YearInReviewScreen(
                         }
                     }
                 }
+            }
+
+            item(key = "review_dev_footer") {
+                EditorialDeveloperFooter()
             }
         }
     }

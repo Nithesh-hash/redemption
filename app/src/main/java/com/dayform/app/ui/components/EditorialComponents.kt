@@ -2,6 +2,7 @@ package com.dayform.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -87,7 +88,10 @@ import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import com.dayform.app.R
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -712,5 +716,66 @@ fun EditorialRemindersEditor(
                 showPicker = false
             }
         )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun EditorialDeveloperFooter(
+    modifier: Modifier = Modifier
+) {
+    EditorialCard(
+        modifier = modifier,
+        containerColor = DayFormColors.PaperCream,
+        borderColor = DayFormColors.DeepBurgundy.copy(alpha = 0.4f),
+        accentStripeColor = DayFormColors.DeepBurgundy,
+        shadowTint = DayFormColors.MustardYellow,
+        contentPadding = PaddingValues(14.dp)
+    ) {
+        Text("DEVELOPER INFO", style = MaterialTheme.typography.labelSmall, color = DayFormColors.DeepBurgundy)
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(62.dp)
+                    .border(2.dp, DayFormColors.DeepBurgundy, CircleShape)
+                    .padding(2.5.dp)
+                    .border(1.5.dp, DayFormColors.MustardYellow, CircleShape)
+                    .padding(2.dp)
+                    .clip(CircleShape)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.dev_nithesh),
+                    contentDescription = "Developer Nithesh Kumar T",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Nithesh Kumar T",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = DayFormColors.TextPrimary
+                )
+                Text(
+                    text = "Developer • Built for his personal use",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DayFormColors.TextSecondary
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    EditorialTag(text = "Redemption", accentColor = DayFormColors.DeepBurgundy)
+                    EditorialTag(text = "24MIS0319", accentColor = DayFormColors.CobaltBlue)
+                    EditorialTag(text = "VIT Vellore", accentColor = DayFormColors.ForestGreen)
+                }
+            }
+        }
     }
 }

@@ -68,6 +68,7 @@ import com.dayform.app.domain.AnalyticsEngine
 import com.dayform.app.domain.DayFormClock
 import com.dayform.app.ui.components.EditorialBackdrop
 import com.dayform.app.ui.components.EditorialCard
+import com.dayform.app.ui.components.EditorialDeveloperFooter
 import com.dayform.app.ui.components.EditorialEmptyState
 import com.dayform.app.ui.components.EditorialSectionHeader
 import com.dayform.app.ui.components.EditorialTag
@@ -483,6 +484,10 @@ fun CalendarScreen(
                     }
                 }
             }
+
+            item(key = "calendar_dev_footer") {
+                EditorialDeveloperFooter()
+            }
         }
     }
 }
@@ -860,6 +865,10 @@ fun AnalyticsScreen(
                         }
                     }
                 }
+            }
+
+            item(key = "analytics_dev_footer") {
+                EditorialDeveloperFooter()
             }
         }
     }

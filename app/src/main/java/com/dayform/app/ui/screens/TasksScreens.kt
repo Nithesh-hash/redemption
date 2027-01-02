@@ -74,6 +74,7 @@ import com.dayform.app.domain.AnalyticsEngine
 import com.dayform.app.domain.DayFormClock
 import com.dayform.app.ui.components.EditorialBackdrop
 import com.dayform.app.ui.components.EditorialCard
+import com.dayform.app.ui.components.EditorialDeveloperFooter
 import com.dayform.app.ui.components.EditorialEmptyState
 import com.dayform.app.ui.components.EditorialRemindersEditor
 import com.dayform.app.ui.components.EditorialTag
@@ -379,6 +380,10 @@ fun TasksScreen(
                         }
                     }
                 }
+            }
+
+            item(key = "tasks_dev_footer") {
+                EditorialDeveloperFooter()
             }
         }
     }
@@ -722,6 +727,7 @@ fun TaskEditScreen(
             ) {
                 Text(if (existingTask == null) "Save Task" else "Update Task", style = MaterialTheme.typography.titleMedium)
             }
+            EditorialDeveloperFooter()
             Spacer(modifier = Modifier.height(24.dp))
         }
     }

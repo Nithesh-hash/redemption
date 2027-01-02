@@ -75,6 +75,7 @@ import com.dayform.app.ui.TimerUiState
 import com.dayform.app.ui.components.EditorialBackdrop
 import com.dayform.app.ui.components.EditorialCard
 import com.dayform.app.ui.components.EditorialColorSwatchRow
+import com.dayform.app.ui.components.EditorialDeveloperFooter
 import com.dayform.app.ui.components.EditorialEmptyState
 import com.dayform.app.ui.components.EditorialIcons
 import com.dayform.app.ui.components.EditorialSectionHeader
@@ -262,6 +263,10 @@ fun CategoriesScreen(
                         }
                     }
                 }
+            }
+
+            item(key = "categories_dev_footer") {
+                EditorialDeveloperFooter()
             }
         }
     }

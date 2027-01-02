@@ -87,6 +87,7 @@ import com.dayform.app.domain.DayFormClock
 import com.dayform.app.ui.components.EditorialBackdrop
 import com.dayform.app.ui.components.EditorialCard
 import com.dayform.app.ui.components.EditorialCircularProgress
+import com.dayform.app.ui.components.EditorialDeveloperFooter
 import com.dayform.app.ui.components.EditorialEmptyState
 import com.dayform.app.ui.components.EditorialIcons
 import com.dayform.app.ui.components.EditorialSectionHeader
@@ -804,6 +805,10 @@ fun TodayScreen(
                             onClick = { onOpenTaskEdit(task.id) }
                         )
                     }
+                }
+
+                item(key = "today_dev_footer") {
+                    EditorialDeveloperFooter()
                 }
             }
 

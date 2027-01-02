@@ -79,6 +79,7 @@ import com.dayform.app.domain.DayFormClock
 import com.dayform.app.ui.components.EditorialBackdrop
 import com.dayform.app.ui.components.EditorialCard
 import com.dayform.app.ui.components.EditorialColorSwatchRow
+import com.dayform.app.ui.components.EditorialDeveloperFooter
 import com.dayform.app.ui.components.EditorialEmptyState
 import com.dayform.app.ui.components.EditorialIcons
 import com.dayform.app.ui.components.EditorialRemindersEditor
@@ -433,6 +434,10 @@ fun HabitsListScreen(
                     }
                 }
             }
+
+            item(key = "habits_dev_footer") {
+                EditorialDeveloperFooter()
+            }
         }
     }
 }
@@ -749,6 +754,7 @@ fun HabitEditScreen(
             ) {
                 Text(if (existingHabit == null) "Save Habit" else "Update Habit", style = MaterialTheme.typography.titleMedium)
             }
+            EditorialDeveloperFooter()
             Spacer(modifier = Modifier.height(24.dp))
         }
     }
@@ -1001,6 +1007,10 @@ fun HabitDetailScreen(
                         }
                     }
                 }
+            }
+
+            item(key = "habit_detail_dev_footer") {
+                EditorialDeveloperFooter()
             }
         }
     }

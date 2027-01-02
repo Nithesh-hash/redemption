@@ -79,6 +79,7 @@ import com.dayform.app.domain.DayFormClock
 import com.dayform.app.ui.TimetableImportState
 import com.dayform.app.ui.components.EditorialBackdrop
 import com.dayform.app.ui.components.EditorialCard
+import com.dayform.app.ui.components.EditorialDeveloperFooter
 import com.dayform.app.ui.components.EditorialEmptyState
 import com.dayform.app.ui.components.EditorialSectionHeader
 import com.dayform.app.ui.components.EditorialTag
@@ -735,6 +736,10 @@ fun VitAcademicPlannerScreen(
                         }
                     }
                 }
+            }
+
+            item(key = "academic_dev_footer") {
+                EditorialDeveloperFooter()
             }
         }
     }
