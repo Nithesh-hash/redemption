@@ -81,6 +81,16 @@ data class TaskEntity(
 )
 
 @Serializable
+@Entity(tableName = "task_logs")
+data class TaskLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val taskId: Long,
+    val date: String, // ISO yyyy-MM-dd
+    val isCompleted: Boolean = false,
+    val completedAt: Long? = null
+)
+
+@Serializable
 @Entity(tableName = "subtasks")
 data class SubtaskEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,

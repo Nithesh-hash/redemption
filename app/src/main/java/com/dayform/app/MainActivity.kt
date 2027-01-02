@@ -1,9 +1,14 @@
 package com.dayform.app
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -101,9 +106,17 @@ import com.dayform.app.ui.theme.PlayfairDisplayFamily
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private val requestNotifPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestNotifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
         setContent {
             val vm: DayFormViewModel = viewModel()
             val prefs by vm.preferences.collectAsStateWithLifecycle()
@@ -384,6 +397,7 @@ private fun DayFormAppShell(
                         val habits by vm.habits.collectAsStateWithLifecycle()
                         val habitLogs by vm.habitLogs.collectAsStateWithLifecycle()
                         val tasks by vm.tasks.collectAsStateWithLifecycle()
+                        val taskLogs by vm.taskLogs.collectAsStateWithLifecycle()
                         val journalEntries by vm.journalEntries.collectAsStateWithLifecycle()
                         val semesters by vm.semesters.collectAsStateWithLifecycle()
                         val timetableVersions by vm.timetableVersions.collectAsStateWithLifecycle()
@@ -399,6 +413,7 @@ private fun DayFormAppShell(
                             habits = habits,
                             habitLogs = habitLogs,
                             tasks = tasks,
+                            taskLogs = taskLogs,
                             routines = emptyList(),
                             routineSteps = emptyList(),
                             routineLogs = emptyList(),
@@ -486,6 +501,7 @@ private fun DayFormAppShell(
                         val today by vm.today.collectAsStateWithLifecycle()
                         val prefs by vm.preferences.collectAsStateWithLifecycle()
                         val tasks by vm.tasks.collectAsStateWithLifecycle()
+                        val taskLogs by vm.taskLogs.collectAsStateWithLifecycle()
                         val subtasks by vm.subtasks.collectAsStateWithLifecycle()
                         val categories by vm.categories.collectAsStateWithLifecycle()
                         val customLists by vm.customLists.collectAsStateWithLifecycle()
@@ -493,6 +509,7 @@ private fun DayFormAppShell(
                             today = today,
                             prefs = prefs,
                             tasks = tasks,
+                            taskLogs = taskLogs,
                             subtasks = subtasks,
                             categories = categories,
                             customLists = customLists,
@@ -564,6 +581,7 @@ private fun DayFormAppShell(
                         val habits by vm.habits.collectAsStateWithLifecycle()
                         val habitLogs by vm.habitLogs.collectAsStateWithLifecycle()
                         val tasks by vm.tasks.collectAsStateWithLifecycle()
+                        val taskLogs by vm.taskLogs.collectAsStateWithLifecycle()
                         val semesters by vm.semesters.collectAsStateWithLifecycle()
                         val timetableVersions by vm.timetableVersions.collectAsStateWithLifecycle()
                         val classSlots by vm.classSlots.collectAsStateWithLifecycle()
@@ -576,6 +594,7 @@ private fun DayFormAppShell(
                             habits = habits,
                             habitLogs = habitLogs,
                             tasks = tasks,
+                            taskLogs = taskLogs,
                             semesters = semesters,
                             timetableVersions = timetableVersions,
                             classSlots = classSlots,
@@ -591,6 +610,7 @@ private fun DayFormAppShell(
                         val habits by vm.habits.collectAsStateWithLifecycle()
                         val habitLogs by vm.habitLogs.collectAsStateWithLifecycle()
                         val tasks by vm.tasks.collectAsStateWithLifecycle()
+                        val taskLogs by vm.taskLogs.collectAsStateWithLifecycle()
                         val timerSessions by vm.timerSessions.collectAsStateWithLifecycle()
                         val categories by vm.categories.collectAsStateWithLifecycle()
                         AnalyticsScreen(
@@ -598,6 +618,7 @@ private fun DayFormAppShell(
                             habits = habits,
                             habitLogs = habitLogs,
                             tasks = tasks,
+                            taskLogs = taskLogs,
                             routines = emptyList(),
                             routineLogs = emptyList(),
                             timerSessions = timerSessions,
@@ -727,6 +748,7 @@ private fun DayFormAppShell(
                         val habits by vm.habits.collectAsStateWithLifecycle()
                         val habitLogs by vm.habitLogs.collectAsStateWithLifecycle()
                         val tasks by vm.tasks.collectAsStateWithLifecycle()
+                        val taskLogs by vm.taskLogs.collectAsStateWithLifecycle()
                         val categories by vm.categories.collectAsStateWithLifecycle()
                         val journeyPrepNotes by vm.journeyPrepNotes.collectAsStateWithLifecycle()
                         Journey2027Screen(
@@ -734,6 +756,7 @@ private fun DayFormAppShell(
                             habits = habits,
                             habitLogs = habitLogs,
                             tasks = tasks,
+                            taskLogs = taskLogs,
                             routineLogs = emptyList(),
                             timerSessions = emptyList(),
                             categories = categories,
@@ -749,12 +772,14 @@ private fun DayFormAppShell(
                         val habits by vm.habits.collectAsStateWithLifecycle()
                         val habitLogs by vm.habitLogs.collectAsStateWithLifecycle()
                         val tasks by vm.tasks.collectAsStateWithLifecycle()
+                        val taskLogs by vm.taskLogs.collectAsStateWithLifecycle()
                         val categories by vm.categories.collectAsStateWithLifecycle()
                         YearInReviewScreen(
                             today = today,
                             habits = habits,
                             habitLogs = habitLogs,
                             tasks = tasks,
+                            taskLogs = taskLogs,
                             routineLogs = emptyList(),
                             timerSessions = emptyList(),
                             categories = categories,

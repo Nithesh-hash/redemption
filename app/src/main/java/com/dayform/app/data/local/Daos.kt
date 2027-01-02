@@ -138,6 +138,30 @@ interface TaskDao {
 }
 
 @Dao
+interface TaskLogDao {
+    @Query("SELECT * FROM task_logs ORDER BY date DESC")
+    fun observeAll(): Flow<List<TaskLogEntity>>
+
+    @Query("SELECT * FROM task_logs")
+    suspend fun getAllOnce(): List<TaskLogEntity>
+
+    @Query("SELECT * FROM task_logs WHERE taskId = :taskId AND date = :date LIMIT 1")
+    suspend fun getForTaskAndDate(taskId: Long, date: String): TaskLogEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(log: TaskLogEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(logs: List<TaskLogEntity>)
+
+    @Query("DELETE FROM task_logs WHERE taskId = :taskId")
+    suspend fun deleteForTask(taskId: Long)
+
+    @Query("DELETE FROM task_logs")
+    suspend fun clearAll()
+}
+
+@Dao
 interface SubtaskDao {
     @Query("SELECT * FROM subtasks ORDER BY sortOrder ASC, id ASC")
     fun observeAll(): Flow<List<SubtaskEntity>>

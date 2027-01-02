@@ -59,6 +59,7 @@ import com.dayform.app.data.local.HabitLogEntity
 import com.dayform.app.data.local.RoutineEntity
 import com.dayform.app.data.local.RoutineLogEntity
 import com.dayform.app.data.local.TaskEntity
+import com.dayform.app.data.local.TaskLogEntity
 import com.dayform.app.data.local.TimerSessionEntity
 import com.dayform.app.data.local.TimetableVersionEntity
 import com.dayform.app.data.preferences.UserPreferences
@@ -88,6 +89,7 @@ fun CalendarScreen(
     habits: List<HabitEntity>,
     habitLogs: List<HabitLogEntity>,
     tasks: List<TaskEntity>,
+    taskLogs: List<TaskLogEntity>,
     semesters: List<AcademicSemesterEntity>,
     timetableVersions: List<TimetableVersionEntity>,
     classSlots: List<AcademicClassSlotEntity>,
@@ -102,6 +104,7 @@ fun CalendarScreen(
     var visibleMonth by remember(selectedDate) { mutableStateOf(YearMonth.from(selectedDate)) }
 
     val logMap = remember(habitLogs) { habitLogs.associateBy { it.habitId to it.date } }
+    val taskLogMap = remember(taskLogs) { taskLogs.associateBy { it.taskId to it.date } }
     val selectedIso = remember(selectedDate) { DayFormClock.formatIso(selectedDate) }
     val dayHabits = remember(habits, selectedDate) {
         habits.filter { !it.isArchived && AnalyticsEngine.isHabitScheduledOn(it, selectedDate) }
@@ -320,7 +323,7 @@ fun CalendarScreen(
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         weekDays.forEach { day ->
-                            val summary = AnalyticsEngine.summarizeDay(day, today, habits, habitLogs, tasks, emptyList(), emptyList())
+                            val summary = AnalyticsEngine.summarizeDay(day, today, habits, habitLogs, tasks, emptyList(), emptyList(), taskLogs)
                             val wIso = DayFormClock.formatIso(day)
                             val wImp = importantDates.filter { wIso in it.startDateIso..it.endDateIso }
                             val (_, wEffectiveClasses) = AnalyticsEngine.effectiveClassesForDate(
@@ -367,7 +370,7 @@ fun CalendarScreen(
 
             // Selected Day Details (shown in all views!)
             item {
-                val summary = AnalyticsEngine.summarizeDay(selectedDate, today, habits, habitLogs, tasks, emptyList(), emptyList())
+                val summary = AnalyticsEngine.summarizeDay(selectedDate, today, habits, habitLogs, tasks, emptyList(), emptyList(), taskLogs)
                 EditorialCard(containerColor = DayFormColors.SoftPeach, borderColor = DayFormColors.BurntOrange) {
                     Text(
                         selectedDate.format(DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy")),
@@ -438,8 +441,9 @@ fun CalendarScreen(
                     }
                 }
                 items(dayTasks, key = { "cal_t_${it.id}" }) { t ->
+                    val completedOnDate = AnalyticsEngine.isTaskCompletedOnDate(t, selectedDate, taskLogMap)
                     val statusColor = when {
-                        t.status == "COMPLETED" -> DayFormColors.ForestGreen
+                        completedOnDate && !selectedDate.isAfter(today) -> DayFormColors.ForestGreen
                         selectedDate.isBefore(today) -> DayFormColors.CherryRed
                         else -> DayFormColors.BurntOrange
                     }
@@ -451,7 +455,7 @@ fun CalendarScreen(
                             }
                             EditorialTag(
                                 text = when {
-                                    t.status == "COMPLETED" -> "Completed"
+                                    completedOnDate && !selectedDate.isAfter(today) -> "Completed"
                                     selectedDate.isBefore(today) -> "Missed"
                                     else -> "Pending"
                                 },
@@ -489,6 +493,7 @@ fun AnalyticsScreen(
     habits: List<HabitEntity>,
     habitLogs: List<HabitLogEntity>,
     tasks: List<TaskEntity>,
+    taskLogs: List<TaskLogEntity>,
     routines: List<RoutineEntity>,
     routineLogs: List<RoutineLogEntity>,
     timerSessions: List<TimerSessionEntity>,
@@ -502,24 +507,53 @@ fun AnalyticsScreen(
     val allHabitStats = remember(activeHabits, habitLogs, today) {
         activeHabits.map { it to AnalyticsEngine.computeHabitStats(it, habitLogs, today) }
     }
-    val bestStreakOverall = remember(allHabitStats) { allHabitStats.maxOfOrNull { it.second.bestStreak } ?: 0 }
+    val activeRecurringTasks = remember(tasks) { tasks.filter { it.isRecurring && it.status != "ARCHIVED" } }
+    val oneTimeTasks = remember(tasks) { tasks.filter { !it.isRecurring && it.status != "ARCHIVED" } }
+    val taskLogMap = remember(taskLogs) { taskLogs.associateBy { it.taskId to it.date } }
+    val allRecurringTaskStats = remember(activeRecurringTasks, taskLogs, today) {
+        activeRecurringTasks.map { it to AnalyticsEngine.computeRecurringTaskStats(it, taskLogs, today) }
+    }
+
+    val bestStreakOverall = remember(allHabitStats, allRecurringTaskStats) {
+        maxOf(
+            allHabitStats.maxOfOrNull { it.second.bestStreak } ?: 0,
+            allRecurringTaskStats.maxOfOrNull { it.second.bestStreak } ?: 0
+        )
+    }
     val totalScheduledHabits = remember(allHabitStats) { allHabitStats.sumOf { it.second.scheduledCount } }
     val totalCompletedHabits = remember(allHabitStats) { allHabitStats.sumOf { it.second.completedCount } }
     val totalMissedHabits = remember(allHabitStats) { allHabitStats.sumOf { it.second.missedCount } }
-    val overallConsistency = if (totalScheduledHabits == 0) 0 else {
-        ((totalCompletedHabits.toFloat() / totalScheduledHabits.toFloat()) * 100f).roundToInt()
-    }
 
-    val completedTasksCount = remember(tasks, today) {
-        tasks.count { t ->
+    val oneTimeCompletedCount = remember(oneTimeTasks, today) {
+        oneTimeTasks.count { t ->
             t.status == "COMPLETED" && (t.dueDate == null || !DayFormClock.parseIso(t.dueDate).isAfter(today))
         }
     }
-    val pendingTasksCount = remember(tasks, today) {
-        tasks.count { t -> t.status != "COMPLETED" && t.status != "ARCHIVED" && !AnalyticsEngine.isTaskOverdue(t, today) }
+    val oneTimeScheduledCount = remember(oneTimeTasks, today) {
+        oneTimeTasks.count { t ->
+            t.dueDate == null || !DayFormClock.parseIso(t.dueDate).isAfter(today)
+        }
     }
-    val overdueTasksCount = remember(tasks, today) {
-        tasks.count { AnalyticsEngine.isTaskOverdue(it, today) }
+    val recurringCompletedTotal = remember(allRecurringTaskStats) { allRecurringTaskStats.sumOf { it.second.completedCount } }
+    val recurringScheduledTotal = remember(allRecurringTaskStats) { allRecurringTaskStats.sumOf { it.second.scheduledCount } }
+    val recurringMissedTotal = remember(allRecurringTaskStats) { allRecurringTaskStats.sumOf { it.second.missedCount } }
+
+    val completedTasksCount = oneTimeCompletedCount + recurringCompletedTotal
+    val pendingTasksCount = remember(oneTimeTasks, activeRecurringTasks, taskLogMap, today) {
+        oneTimeTasks.count { t -> t.status != "COMPLETED" && !AnalyticsEngine.isTaskOverdue(t, today) } +
+            activeRecurringTasks.count { t ->
+                AnalyticsEngine.isTaskScheduledOn(t, today) && !AnalyticsEngine.isTaskCompletedOnDate(t, today, taskLogMap)
+            }
+    }
+    val overdueTasksCount = remember(oneTimeTasks, today) {
+        oneTimeTasks.count { AnalyticsEngine.isTaskOverdue(it, today) }
+    }
+
+    val totalScheduledCombined = totalScheduledHabits + recurringScheduledTotal + oneTimeScheduledCount
+    val totalCompletedCombined = totalCompletedHabits + completedTasksCount
+    val totalMissedCombined = totalMissedHabits + recurringMissedTotal
+    val overallConsistency = if (totalScheduledCombined == 0) 0 else {
+        ((totalCompletedCombined.toFloat() / totalScheduledCombined.toFloat()) * 100f).roundToInt().coerceIn(0, 100)
     }
 
     val trendDays = remember(selectedTab, today) {
@@ -533,20 +567,20 @@ fun AnalyticsScreen(
         else ((count - 1) downTo 0).map { today.minusDays(it.toLong()) }
     }
 
-    val dailySummaries = remember(trendDays, today, habits, habitLogs, tasks, routines, routineLogs) {
+    val dailySummaries = remember(trendDays, today, habits, habitLogs, tasks, taskLogs, routines, routineLogs) {
         trendDays.map { d ->
-            AnalyticsEngine.summarizeDay(d, today, habits, habitLogs, tasks, routines, routineLogs)
+            AnalyticsEngine.summarizeDay(d, today, habits, habitLogs, tasks, routines, routineLogs, taskLogs)
         }
     }
 
     val totalFocusMinutes = remember(timerSessions) { timerSessions.sumOf { it.durationSeconds } / 60 }
-    val heatmapColors = remember(today, habits, habitLogs, tasks) {
+    val heatmapColors = remember(today, habits, habitLogs, tasks, taskLogs) {
         val startHeat = today.minusDays(69)
         (0 until 70).map { idx ->
             val d = startHeat.plusDays(idx.toLong())
             if (d.isAfter(today)) DayFormColors.WarmIvory
             else {
-                val sum = AnalyticsEngine.summarizeDay(d, today, habits, habitLogs, tasks, emptyList(), emptyList())
+                val sum = AnalyticsEngine.summarizeDay(d, today, habits, habitLogs, tasks, emptyList(), emptyList(), taskLogs)
                 when {
                     sum.totalScheduled == 0 -> DayFormColors.PaperCream
                     sum.completionPercentage >= 80 -> DayFormColors.ForestGreen
@@ -642,7 +676,7 @@ fun AnalyticsScreen(
                                 val daysInMonth = (1..ym.lengthOfMonth()).map { ym.atDay(it) }.filter { !it.isAfter(today) }
                                 if (daysInMonth.isEmpty()) 0f
                                 else daysInMonth.map {
-                                    AnalyticsEngine.summarizeDay(it, today, habits, habitLogs, tasks, routines, routineLogs).completionPercentage / 100f
+                                    AnalyticsEngine.summarizeDay(it, today, habits, habitLogs, tasks, routines, routineLogs, taskLogs).completionPercentage / 100f
                                 }.average().toFloat()
                             }
                         }
@@ -686,10 +720,10 @@ fun AnalyticsScreen(
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = if (totalScheduledHabits == 0 && completedTasksCount == 0 && totalFocusMinutes == 0) {
+                        text = if (totalScheduledCombined == 0 && totalCompletedCombined == 0 && totalFocusMinutes == 0) {
                             "No recorded activity yet. Complete habits, tasks, or timer sessions to populate your genuine trend."
                         } else {
-                            "Completed: $totalCompletedHabits • Missed: $totalMissedHabits • Focus: ${totalFocusMinutes}m (Unscheduled days excluded)"
+                            "Done: $totalCompletedCombined/$totalScheduledCombined • Missed: $totalMissedCombined • Focus: ${totalFocusMinutes}m"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = DayFormColors.TextSecondary
@@ -706,6 +740,52 @@ fun AnalyticsScreen(
                         EditorialTag(text = "$completedTasksCount Completed", accentColor = DayFormColors.ForestGreen)
                         EditorialTag(text = "$pendingTasksCount Pending", accentColor = DayFormColors.MustardYellow)
                         EditorialTag(text = "$overdueTasksCount Overdue", accentColor = DayFormColors.CherryRed)
+                    }
+                }
+            }
+
+            // Recurring Tasks Statistics
+            item {
+                EditorialSectionHeader(
+                    eyebrow = "DAILY RECURRING TASKS",
+                    title = "Recurring Task Breakdown",
+                    accentColor = DayFormColors.BurntOrange
+                )
+            }
+
+            if (allRecurringTaskStats.isEmpty()) {
+                item {
+                    EditorialEmptyState(
+                        title = "No recurring tasks yet",
+                        subtitle = "Create daily or weekly recurring tasks (like meals or reviews) to track daily completion.",
+                        accentColor = DayFormColors.BurntOrange
+                    )
+                }
+            } else {
+                items(allRecurringTaskStats, key = { "rec_${it.first.id}" }) { (task, stats) ->
+                    EditorialCard(containerColor = DayFormColors.SoftPeach.copy(alpha = 0.65f), borderColor = DayFormColors.BurntOrange.copy(alpha = 0.45f)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(task.title, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "Done ${stats.completedCount}/${stats.scheduledCount} scheduled • Missed ${stats.missedCount}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = DayFormColors.TextSecondary
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                EditorialTag(text = "${(stats.completionRate * 100).roundToInt()}%", accentColor = DayFormColors.BurntOrange)
+                                Text(
+                                    "Streak ${stats.currentStreak}d (Best ${stats.bestStreak}d)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = DayFormColors.TextSecondary
+                                )
+                            }
+                        }
                     }
                 }
             }

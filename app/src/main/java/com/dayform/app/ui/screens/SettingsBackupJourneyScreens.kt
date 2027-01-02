@@ -80,7 +80,9 @@ import com.dayform.app.data.local.HabitLogEntity
 import com.dayform.app.data.local.JourneyPrepNoteEntity
 import com.dayform.app.data.local.RoutineLogEntity
 import com.dayform.app.data.local.TaskEntity
+import com.dayform.app.data.local.TaskLogEntity
 import com.dayform.app.data.local.TimerSessionEntity
+import com.dayform.app.notifications.ReminderScheduler
 import com.dayform.app.data.preferences.FontSizeOption
 import com.dayform.app.data.preferences.UserPreferences
 import com.dayform.app.domain.AnalyticsEngine
@@ -216,6 +218,12 @@ fun SettingsScreen(
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                     }
+                    if (!ReminderScheduler.canScheduleExactAlarms(context)) {
+                        OutlinedButton(onClick = { ReminderScheduler.openExactAlarmSettings(context) }) {
+                            Text("Allow Exact Background Alarms")
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("Enable Reminders", style = MaterialTheme.typography.titleMedium)
                         Switch(checked = prefs.notificationsEnabled, onCheckedChange = onSetNotifications)
@@ -248,6 +256,13 @@ fun SettingsScreen(
                                 Text("Set")
                             }
                         }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { ReminderScheduler.scheduleTestNotification(context, delaySeconds = 5L) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Send Test Background Alert (5s)")
                     }
                 }
             }
@@ -869,6 +884,7 @@ fun Journey2027Screen(
     habits: List<HabitEntity>,
     habitLogs: List<HabitLogEntity>,
     tasks: List<TaskEntity>,
+    taskLogs: List<TaskLogEntity>,
     routineLogs: List<RoutineLogEntity>,
     timerSessions: List<TimerSessionEntity>,
     categories: List<CategoryEntity>,
@@ -882,7 +898,7 @@ fun Journey2027Screen(
     val isBefore2027 = DayFormClock.isBefore2027(today)
     val daysTo2027 = DayFormClock.daysUntil2027(today)
     val journeyDay = DayFormClock.journeyDayNumber(today)
-    val summary = remember(today, habits, habitLogs, tasks, routineLogs, timerSessions, categories) {
+    val summary = remember(today, habits, habitLogs, tasks, taskLogs, routineLogs, timerSessions, categories) {
         AnalyticsEngine.computeYearInReview(
             year = 2027,
             today = today,
@@ -891,7 +907,8 @@ fun Journey2027Screen(
             tasks = tasks,
             routineLogs = routineLogs,
             timerSessions = timerSessions,
-            categories = categories
+            categories = categories,
+            taskLogs = taskLogs
         )
     }
 
@@ -1043,6 +1060,7 @@ fun YearInReviewScreen(
     habits: List<HabitEntity>,
     habitLogs: List<HabitLogEntity>,
     tasks: List<TaskEntity>,
+    taskLogs: List<TaskLogEntity>,
     routineLogs: List<RoutineLogEntity>,
     timerSessions: List<TimerSessionEntity>,
     categories: List<CategoryEntity>,
@@ -1050,7 +1068,7 @@ fun YearInReviewScreen(
 ) {
     val accent = LocalDayFormTokens.current.primaryAccent
     val ready = DayFormClock.isYearInReviewReady(today)
-    val review = remember(today, habits, habitLogs, tasks, routineLogs, timerSessions, categories) {
+    val review = remember(today, habits, habitLogs, tasks, taskLogs, routineLogs, timerSessions, categories) {
         AnalyticsEngine.computeYearInReview(
             year = 2027,
             today = today,
@@ -1059,7 +1077,8 @@ fun YearInReviewScreen(
             tasks = tasks,
             routineLogs = routineLogs,
             timerSessions = timerSessions,
-            categories = categories
+            categories = categories,
+            taskLogs = taskLogs
         )
     }
 

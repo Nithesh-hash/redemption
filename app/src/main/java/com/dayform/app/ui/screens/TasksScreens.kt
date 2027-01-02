@@ -68,6 +68,7 @@ import com.dayform.app.data.local.CategoryEntity
 import com.dayform.app.data.local.CustomTaskListEntity
 import com.dayform.app.data.local.SubtaskEntity
 import com.dayform.app.data.local.TaskEntity
+import com.dayform.app.data.local.TaskLogEntity
 import com.dayform.app.data.preferences.UserPreferences
 import com.dayform.app.domain.AnalyticsEngine
 import com.dayform.app.domain.DayFormClock
@@ -84,13 +85,14 @@ fun TasksScreen(
     today: LocalDate,
     prefs: UserPreferences,
     tasks: List<TaskEntity>,
+    taskLogs: List<TaskLogEntity>,
     subtasks: List<SubtaskEntity>,
     categories: List<CategoryEntity>,
     customLists: List<CustomTaskListEntity>,
     onOpenDrawer: () -> Unit,
     onAddTask: (Boolean) -> Unit,
     onEditTask: (Long) -> Unit,
-    onToggleTask: (TaskEntity) -> Unit,
+    onToggleTask: (TaskEntity, LocalDate) -> Unit,
     onToggleSubtask: (SubtaskEntity) -> Unit,
     onUpdateTask: (TaskEntity) -> Unit,
     onDeleteTask: (TaskEntity) -> Unit
@@ -106,15 +108,17 @@ fun TasksScreen(
     val categoryMap = remember(categories) { categories.associateBy { it.id } }
     val customListMap = remember(customLists) { customLists.associateBy { it.id } }
     val subtasksByTask = remember(subtasks) { subtasks.groupBy { it.taskId } }
+    val taskLogMap = remember(taskLogs) { taskLogs.associateBy { it.taskId to it.date } }
 
-    val filteredTasks = remember(tasks, statusFilter, sortBy, searchQuery, today) {
+    val filteredTasks = remember(tasks, taskLogMap, statusFilter, sortBy, searchQuery, today) {
         val base = tasks.filter { t ->
             val isOverdue = AnalyticsEngine.isTaskOverdue(t, today)
+            val isCompletedToday = AnalyticsEngine.isTaskCompletedOnDate(t, today, taskLogMap)
             val statusOk = when (statusFilter) {
-                "PENDING" -> t.status == "PENDING" && !isOverdue
+                "PENDING" -> !isCompletedToday && t.status != "ARCHIVED" && !isOverdue
                 "IN_PROGRESS" -> t.status == "IN_PROGRESS"
                 "OVERDUE" -> isOverdue
-                "COMPLETED" -> t.status == "COMPLETED"
+                "COMPLETED" -> isCompletedToday && t.status != "ARCHIVED"
                 "ARCHIVED" -> t.status == "ARCHIVED"
                 else -> t.status != "ARCHIVED"
             }
@@ -253,6 +257,7 @@ fun TasksScreen(
             } else {
                 items(filteredTasks, key = { it.id }) { task ->
                     val isOverdue = AnalyticsEngine.isTaskOverdue(task, today)
+                    val isCompletedToday = AnalyticsEngine.isTaskCompletedOnDate(task, today, taskLogMap)
                     val priorityColor = when (task.priority) {
                         "URGENT" -> DayFormColors.CherryRed
                         "HIGH" -> DayFormColors.BurntOrange
@@ -266,7 +271,7 @@ fun TasksScreen(
 
                     EditorialCard(
                         containerColor = when {
-                            task.status == "COMPLETED" -> DayFormColors.PaleMint.copy(alpha = 0.6f)
+                            isCompletedToday -> DayFormColors.PaleMint.copy(alpha = 0.6f)
                             isOverdue -> DayFormColors.LightRose
                             else -> DayFormColors.WarmIvory
                         },
@@ -276,9 +281,9 @@ fun TasksScreen(
                     ) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             CompletionCircleButton(
-                                completed = task.status == "COMPLETED",
+                                completed = isCompletedToday,
                                 accent = priorityColor,
-                                onClick = { onToggleTask(task) }
+                                onClick = { onToggleTask(task, today) }
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
@@ -286,7 +291,7 @@ fun TasksScreen(
                                     Text(
                                         text = task.title,
                                         style = MaterialTheme.typography.titleMedium.copy(
-                                            textDecoration = if (task.status == "COMPLETED") TextDecoration.LineThrough else TextDecoration.None
+                                            textDecoration = if (isCompletedToday) TextDecoration.LineThrough else TextDecoration.None
                                         ),
                                         color = DayFormColors.TextPrimary,
                                         modifier = Modifier.weight(1f, fill = false)
@@ -297,7 +302,14 @@ fun TasksScreen(
                                     }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    if (!task.dueDate.isNullOrBlank()) {
+                                    if (task.isRecurring) {
+                                        Text(
+                                            text = "${task.recurrenceType.lowercase().replaceFirstChar { it.uppercase() }} • Resets daily" +
+                                                (task.dueTime?.let { " • ${DayFormClock.formatTime(it, prefs.use24HourFormat)}" } ?: ""),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = DayFormColors.BurntOrange
+                                        )
+                                    } else if (!task.dueDate.isNullOrBlank()) {
                                         Text(
                                             text = task.dueDate + (task.dueTime?.let { " • ${DayFormClock.formatTime(it, prefs.use24HourFormat)}" } ?: ""),
                                             style = MaterialTheme.typography.bodySmall,
@@ -515,7 +527,12 @@ fun TaskEditScreen(
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("PENDING" to "Pending", "IN_PROGRESS" to "In Progress", "COMPLETED" to "Completed", "ARCHIVED" to "Archived").forEach { (k, lbl) ->
+                    val statusChoices = if (isRecurring) {
+                        listOf("PENDING" to "Active (Resets Daily)", "IN_PROGRESS" to "In Progress", "ARCHIVED" to "Archived")
+                    } else {
+                        listOf("PENDING" to "Pending", "IN_PROGRESS" to "In Progress", "COMPLETED" to "Completed", "ARCHIVED" to "Archived")
+                    }
+                    statusChoices.forEach { (k, lbl) ->
                         FilterChip(
                             selected = status == k,
                             onClick = { status = k },
@@ -532,7 +549,7 @@ fun TaskEditScreen(
                     OutlinedTextField(
                         value = dueDate,
                         onValueChange = { dueDate = it },
-                        label = { Text("Due Date (YYYY-MM-DD)") },
+                        label = { Text(if (isRecurring) "Start Date (YYYY-MM-DD)" else "Due Date (YYYY-MM-DD)") },
                         singleLine = true,
                         modifier = Modifier.weight(1.2f)
                     )

@@ -21,5 +21,7 @@ class DayFormApplication : Application() {
         super.onCreate()
         container = AppContainer(this)
         NotificationChannels.ensureCreated(this)
+        ReminderScheduler.ensurePeriodicRefresh(this)
+        ReminderScheduler.enqueueRescheduleAll(this)
     }
 }

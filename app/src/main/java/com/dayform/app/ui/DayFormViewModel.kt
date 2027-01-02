@@ -28,6 +28,7 @@ import com.dayform.app.data.local.RoutineStepEntity
 import com.dayform.app.data.local.StudyPlanNoteEntity
 import com.dayform.app.data.local.SubtaskEntity
 import com.dayform.app.data.local.TaskEntity
+import com.dayform.app.data.local.TaskLogEntity
 import com.dayform.app.data.local.TimerSessionEntity
 import com.dayform.app.data.local.TimetableVersionEntity
 import com.dayform.app.data.preferences.FontSizeOption
@@ -139,6 +140,9 @@ class DayFormViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList()
     )
     val tasks: StateFlow<List<TaskEntity>> = repo.tasks.stateIn(
+        viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList()
+    )
+    val taskLogs: StateFlow<List<TaskLogEntity>> = repo.taskLogs.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList()
     )
     val subtasks: StateFlow<List<SubtaskEntity>> = repo.subtasks.stateIn(
@@ -266,6 +270,7 @@ class DayFormViewModel(application: Application) : AndroidViewModel(application)
 
     fun toggleHabitCompletion(habit: HabitEntity, date: LocalDate) = viewModelScope.launch {
         repo.toggleHabitCompletion(habit, date, today.value)
+        ReminderScheduler.enqueueRescheduleAll(app)
     }
 
     fun incrementHabitValue(habit: HabitEntity, delta: Float, date: LocalDate) = viewModelScope.launch {
@@ -288,8 +293,8 @@ class DayFormViewModel(application: Application) : AndroidViewModel(application)
         ReminderScheduler.enqueueRescheduleAll(app)
     }
 
-    fun toggleTaskCompleted(task: TaskEntity) = viewModelScope.launch {
-        repo.toggleTaskCompleted(task, today.value)
+    fun toggleTaskCompleted(task: TaskEntity, date: LocalDate = today.value) = viewModelScope.launch {
+        repo.toggleTaskCompleted(task, date, today.value)
         ReminderScheduler.enqueueRescheduleAll(app)
     }
 

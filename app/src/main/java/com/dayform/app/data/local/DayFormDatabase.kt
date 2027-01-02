@@ -22,6 +22,7 @@ import kotlinx.coroutines.sync.withLock
         HabitEntity::class,
         HabitLogEntity::class,
         TaskEntity::class,
+        TaskLogEntity::class,
         SubtaskEntity::class,
         RoutineEntity::class,
         RoutineStepEntity::class,
@@ -40,7 +41,7 @@ import kotlinx.coroutines.sync.withLock
         AcademicSyllabusModuleEntity::class,
         AcademicInternalItemEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class DayFormDatabase : RoomDatabase() {
@@ -49,6 +50,7 @@ abstract class DayFormDatabase : RoomDatabase() {
     abstract fun habitDao(): HabitDao
     abstract fun habitLogDao(): HabitLogDao
     abstract fun taskDao(): TaskDao
+    abstract fun taskLogDao(): TaskLogDao
     abstract fun subtaskDao(): SubtaskDao
     abstract fun routineDao(): RoutineDao
     abstract fun routineStepDao(): RoutineStepDao
@@ -127,6 +129,42 @@ abstract class DayFormDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """CREATE TABLE IF NOT EXISTS `task_logs` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `taskId` INTEGER NOT NULL,
+                        `date` TEXT NOT NULL,
+                        `isCompleted` INTEGER NOT NULL,
+                        `completedAt` INTEGER
+                    )"""
+                )
+                // Preserve any previously completed recurring tasks on the date they were completed,
+                // then reset recurring task template status so each new day starts fresh.
+                db.execSQL(
+                    """INSERT INTO `task_logs` (`taskId`, `date`, `isCompleted`, `completedAt`)
+                       SELECT `id`,
+                              COALESCE(
+                                  CASE
+                                      WHEN `completedAt` IS NOT NULL THEN date(`completedAt` / 1000, 'unixepoch', '+5 hours', '+30 minutes')
+                                      ELSE `dueDate`
+                                  END,
+                                  date('now', '+5 hours', '+30 minutes')
+                              ),
+                              1,
+                              `completedAt`
+                       FROM `tasks`
+                       WHERE `isRecurring` = 1 AND `status` = 'COMPLETED'"""
+                )
+                db.execSQL(
+                    """UPDATE `tasks`
+                       SET `status` = 'PENDING', `completedAt` = NULL
+                       WHERE `isRecurring` = 1 AND `status` = 'COMPLETED'"""
+                )
+            }
+        }
+
         private val seedMutex = Mutex()
 
         suspend fun seedVitWinter2027IfEmpty(db: DayFormDatabase) {
@@ -197,7 +235,7 @@ abstract class DayFormDatabase : RoomDatabase() {
                 DayFormDatabase::class.java,
                 "dayform.db"
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)

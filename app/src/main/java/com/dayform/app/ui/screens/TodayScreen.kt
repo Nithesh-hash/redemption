@@ -79,6 +79,7 @@ import com.dayform.app.data.local.RoutineEntity
 import com.dayform.app.data.local.RoutineLogEntity
 import com.dayform.app.data.local.RoutineStepEntity
 import com.dayform.app.data.local.TaskEntity
+import com.dayform.app.data.local.TaskLogEntity
 import com.dayform.app.data.local.TimetableVersionEntity
 import com.dayform.app.data.preferences.UserPreferences
 import com.dayform.app.domain.AnalyticsEngine
@@ -109,6 +110,7 @@ fun TodayScreen(
     habits: List<HabitEntity>,
     habitLogs: List<HabitLogEntity>,
     tasks: List<TaskEntity>,
+    taskLogs: List<TaskLogEntity>,
     routines: List<RoutineEntity>,
     routineSteps: List<RoutineStepEntity>,
     routineLogs: List<RoutineLogEntity>,
@@ -126,7 +128,7 @@ fun TodayScreen(
     onOpenHabitDetail: (Long) -> Unit,
     onToggleHabit: (HabitEntity, LocalDate) -> Unit,
     onIncrementHabit: (HabitEntity, Float, LocalDate) -> Unit,
-    onToggleTask: (TaskEntity) -> Unit,
+    onToggleTask: (TaskEntity, LocalDate) -> Unit,
     onOpenTaskEdit: (Long?) -> Unit,
     onOpenAddHabit: () -> Unit,
     onOpenAddTask: (Boolean) -> Unit
@@ -152,6 +154,9 @@ fun TodayScreen(
     val dayRecurringTasks = remember(tasks, selectedDate) {
         tasks.filter { it.isRecurring && AnalyticsEngine.isTaskScheduledOn(it, selectedDate) }
     }
+    val taskLogMap = remember(taskLogs) {
+        taskLogs.associateBy { it.taskId to it.date }
+    }
 
     val activeSem = remember(semesters) { semesters.firstOrNull { it.isActive } }
     val activeVer = remember(timetableVersions, activeSem) {
@@ -173,8 +178,8 @@ fun TodayScreen(
         )
     }
 
-    val daySummary = remember(selectedDate, today, habits, habitLogs, tasks) {
-        AnalyticsEngine.summarizeDay(selectedDate, today, habits, habitLogs, tasks, emptyList(), emptyList())
+    val daySummary = remember(selectedDate, today, habits, habitLogs, tasks, taskLogs) {
+        AnalyticsEngine.summarizeDay(selectedDate, today, habits, habitLogs, tasks, emptyList(), emptyList(), taskLogs)
     }
 
     val weekDays = remember(selectedDate, prefs.weekStartDay) {
@@ -756,9 +761,11 @@ fun TodayScreen(
                     items(dayOneTimeTasks, key = { "today_task_${it.id}" }) { task ->
                         TodayTaskRow(
                             task = task,
+                            completed = AnalyticsEngine.isTaskCompletedOnDate(task, selectedDate, taskLogMap),
+                            isFuture = isFuture,
                             category = task.categoryId?.let { categoryMap[it] },
                             use24Hour = prefs.use24HourFormat,
-                            onToggle = { onToggleTask(task) },
+                            onToggle = { onToggleTask(task, selectedDate) },
                             onClick = { onOpenTaskEdit(task.id) }
                         )
                     }
@@ -779,7 +786,7 @@ fun TodayScreen(
                     item {
                         EditorialEmptyState(
                             title = "No recurring tasks today",
-                            subtitle = "Set up weekly chores, bills, or study reviews.",
+                            subtitle = "Set up daily meals, chores, bills, or study reviews.",
                             accentColor = DayFormColors.BurntOrange,
                             actionLabel = "Add Recurring Task",
                             onAction = { onOpenAddTask(true) }
@@ -789,9 +796,11 @@ fun TodayScreen(
                     items(dayRecurringTasks, key = { "today_rtask_${it.id}" }) { task ->
                         TodayTaskRow(
                             task = task,
+                            completed = AnalyticsEngine.isTaskCompletedOnDate(task, selectedDate, taskLogMap),
+                            isFuture = isFuture,
                             category = task.categoryId?.let { categoryMap[it] },
                             use24Hour = prefs.use24HourFormat,
-                            onToggle = { onToggleTask(task) },
+                            onToggle = { onToggleTask(task, selectedDate) },
                             onClick = { onOpenTaskEdit(task.id) }
                         )
                     }
@@ -892,6 +901,8 @@ fun TodayScreen(
 @Composable
 private fun TodayTaskRow(
     task: TaskEntity,
+    completed: Boolean,
+    isFuture: Boolean,
     category: CategoryEntity?,
     use24Hour: Boolean,
     onToggle: () -> Unit,
@@ -903,11 +914,10 @@ private fun TodayTaskRow(
         "MEDIUM" -> DayFormColors.MustardYellow
         else -> DayFormColors.CobaltBlue
     }
-    val completed = task.status == "COMPLETED"
     val reminders = AnalyticsEngine.parseStringList(task.remindersJson)
 
     EditorialCard(
-        containerColor = if (completed) DayFormColors.PaleMint.copy(alpha = 0.55f) else DayFormColors.WarmIvory,
+        containerColor = if (completed && !isFuture) DayFormColors.PaleMint.copy(alpha = 0.55f) else DayFormColors.WarmIvory,
         borderColor = priorityColor.copy(alpha = 0.4f),
         onClick = onClick
     ) {
@@ -915,19 +925,23 @@ private fun TodayTaskRow(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CompletionCircleButton(
-                completed = completed,
-                accent = priorityColor,
-                onClick = onToggle
-            )
+            if (!isFuture || !task.isRecurring) {
+                CompletionCircleButton(
+                    completed = completed && !isFuture,
+                    accent = priorityColor,
+                    onClick = onToggle
+                )
+            } else {
+                EditorialTag(text = "Upcoming", accentColor = DayFormColors.TextMuted)
+            }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = task.title,
                     style = MaterialTheme.typography.titleMedium.copy(
-                        textDecoration = if (completed) TextDecoration.LineThrough else TextDecoration.None
+                        textDecoration = if (completed && !isFuture) TextDecoration.LineThrough else TextDecoration.None
                     ),
-                    color = if (completed) DayFormColors.TextSecondary else DayFormColors.TextPrimary
+                    color = if (completed && !isFuture) DayFormColors.TextSecondary else DayFormColors.TextPrimary
                 )
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

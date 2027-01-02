@@ -20,6 +20,7 @@ import com.dayform.app.data.local.RoutineStepEntity
 import com.dayform.app.data.local.StudyPlanNoteEntity
 import com.dayform.app.data.local.SubtaskEntity
 import com.dayform.app.data.local.TaskEntity
+import com.dayform.app.data.local.TaskLogEntity
 import com.dayform.app.data.local.TimerSessionEntity
 import com.dayform.app.data.local.TimetableVersionEntity
 import com.dayform.app.data.preferences.UserPreferences
@@ -35,6 +36,7 @@ data class DayFormBackupBundle(
     val habits: List<HabitEntity> = emptyList(),
     val habitLogs: List<HabitLogEntity> = emptyList(),
     val tasks: List<TaskEntity> = emptyList(),
+    val taskLogs: List<TaskLogEntity> = emptyList(),
     val subtasks: List<SubtaskEntity> = emptyList(),
     val routines: List<RoutineEntity> = emptyList(),
     val routineSteps: List<RoutineStepEntity> = emptyList(),

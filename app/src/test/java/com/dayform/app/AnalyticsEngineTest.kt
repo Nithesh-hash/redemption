@@ -5,6 +5,7 @@ import com.dayform.app.data.local.AcademicClassSlotEntity
 import com.dayform.app.data.local.HabitEntity
 import com.dayform.app.data.local.HabitLogEntity
 import com.dayform.app.data.local.TaskEntity
+import com.dayform.app.data.local.TaskLogEntity
 import com.dayform.app.domain.ActivityDayStatus
 import com.dayform.app.domain.AnalyticsEngine
 import com.dayform.app.domain.DayFormClock
@@ -255,5 +256,96 @@ class AnalyticsEngineTest {
             semesterEndDate = "2027-04-30"
         )
         assertTrue(apr21LegacyEnd.isEmpty())
+    }
+
+    @Test
+    fun recurringTaskCompletionsResetPerDayAndDriveProgressAndAnalytics() {
+        val jan1 = LocalDate.of(2027, 1, 1)
+        val jan2 = LocalDate.of(2027, 1, 2)
+
+        val breakfast = TaskEntity(
+            id = 10L,
+            title = "Breakfast",
+            isRecurring = true,
+            recurrenceType = "DAILY",
+            dueDate = "2027-01-01",
+            status = "PENDING"
+        )
+        val lunch = TaskEntity(
+            id = 11L,
+            title = "Lunch",
+            isRecurring = true,
+            recurrenceType = "DAILY",
+            dueDate = "2027-01-01",
+            status = "PENDING"
+        )
+        val habit = HabitEntity(
+            id = 20L,
+            title = "Hydrate",
+            scheduleType = "DAILY",
+            startDate = "2027-01-01"
+        )
+
+        val taskLogs = listOf(
+            TaskLogEntity(id = 1L, taskId = 10L, date = "2027-01-01", isCompleted = true),
+            TaskLogEntity(id = 2L, taskId = 11L, date = "2027-01-01", isCompleted = true)
+        )
+        val habitLogs = listOf(
+            HabitLogEntity(id = 1L, habitId = 20L, date = "2027-01-02", value = 1f, isCompleted = true)
+        )
+        val taskLogMap = taskLogs.associateBy { it.taskId to it.date }
+
+        assertTrue(AnalyticsEngine.isTaskCompletedOnDate(breakfast, jan1, taskLogMap))
+        assertFalse(AnalyticsEngine.isTaskCompletedOnDate(breakfast, jan2, taskLogMap))
+        assertFalse(AnalyticsEngine.isTaskOverdue(breakfast, jan2))
+
+        val jan1Summary = AnalyticsEngine.summarizeDay(
+            date = jan1,
+            today = jan2,
+            habits = listOf(habit),
+            habitLogs = habitLogs,
+            tasks = listOf(breakfast, lunch),
+            routines = emptyList(),
+            routineLogs = emptyList(),
+            taskLogs = taskLogs
+        )
+        assertEquals(3, jan1Summary.totalScheduled)
+        assertEquals(2, jan1Summary.completedCount)
+        assertEquals(1, jan1Summary.missedCount)
+        assertEquals(67, jan1Summary.completionPercentage)
+
+        val jan2Summary = AnalyticsEngine.summarizeDay(
+            date = jan2,
+            today = jan2,
+            habits = listOf(habit),
+            habitLogs = habitLogs,
+            tasks = listOf(breakfast, lunch),
+            routines = emptyList(),
+            routineLogs = emptyList(),
+            taskLogs = taskLogs
+        )
+        assertEquals(3, jan2Summary.totalScheduled)
+        assertEquals(1, jan2Summary.completedCount)
+        assertEquals(2, jan2Summary.pendingCount)
+        assertEquals(33, jan2Summary.completionPercentage)
+
+        val bStats = AnalyticsEngine.computeRecurringTaskStats(breakfast, taskLogs, jan2)
+        assertEquals(1, bStats.completedCount)
+        assertEquals(1, bStats.scheduledCount)
+        assertEquals(1, bStats.currentStreak)
+
+        val review = AnalyticsEngine.computeYearInReview(
+            year = 2027,
+            today = jan2,
+            habits = listOf(habit),
+            habitLogs = habitLogs,
+            tasks = listOf(breakfast, lunch),
+            routineLogs = emptyList(),
+            timerSessions = emptyList(),
+            categories = emptyList(),
+            taskLogs = taskLogs
+        )
+        assertEquals(1, review.habitsCompleted)
+        assertEquals(2, review.tasksCompleted)
     }
 }

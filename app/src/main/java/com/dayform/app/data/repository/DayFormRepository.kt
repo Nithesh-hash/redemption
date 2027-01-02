@@ -23,6 +23,7 @@ import com.dayform.app.data.local.RoutineStepEntity
 import com.dayform.app.data.local.StudyPlanNoteEntity
 import com.dayform.app.data.local.SubtaskEntity
 import com.dayform.app.data.local.TaskEntity
+import com.dayform.app.data.local.TaskLogEntity
 import com.dayform.app.data.local.TimerSessionEntity
 import com.dayform.app.data.local.TimetableVersionEntity
 import com.dayform.app.data.preferences.UserPreferencesRepository
@@ -47,6 +48,7 @@ class DayFormRepository(
     val habits: Flow<List<HabitEntity>> = db.habitDao().observeAll()
     val habitLogs: Flow<List<HabitLogEntity>> = db.habitLogDao().observeAll()
     val tasks: Flow<List<TaskEntity>> = db.taskDao().observeAll()
+    val taskLogs: Flow<List<TaskLogEntity>> = db.taskLogDao().observeAll()
     val subtasks: Flow<List<SubtaskEntity>> = db.subtaskDao().observeAll()
     val routines: Flow<List<RoutineEntity>> = db.routineDao().observeAll()
     val routineSteps: Flow<List<RoutineStepEntity>> = db.routineStepDao().observeAll()
@@ -131,8 +133,13 @@ class DayFormRepository(
 
     // Tasks & Subtasks
     suspend fun saveTaskWithSubtasks(task: TaskEntity, subtaskTitles: List<String>): Long {
+        val sanitizedTask = if (task.isRecurring && task.status == "COMPLETED") {
+            task.copy(status = "PENDING", completedAt = null)
+        } else {
+            task
+        }
         return db.withTransaction {
-            val taskId = db.taskDao().insert(task)
+            val taskId = db.taskDao().insert(sanitizedTask)
             db.subtaskDao().deleteForTask(taskId)
             val entities = subtaskTitles.filter { it.isNotBlank() }.mapIndexed { idx, title ->
                 SubtaskEntity(taskId = taskId, title = title.trim(), isCompleted = false, sortOrder = idx)
@@ -144,7 +151,24 @@ class DayFormRepository(
 
     suspend fun updateTask(task: TaskEntity) = db.taskDao().update(task)
 
-    suspend fun toggleTaskCompleted(task: TaskEntity, today: LocalDate) {
+    suspend fun toggleTaskCompleted(task: TaskEntity, date: LocalDate, today: LocalDate) {
+        if (task.isRecurring) {
+            if (date.isAfter(today)) return
+            val iso = DayFormClock.formatIso(date)
+            val existing = db.taskLogDao().getForTaskAndDate(task.id, iso)
+            val nextCompleted = !(existing?.isCompleted ?: false)
+            val log = existing?.copy(
+                isCompleted = nextCompleted,
+                completedAt = if (nextCompleted) System.currentTimeMillis() else null
+            ) ?: TaskLogEntity(
+                taskId = task.id,
+                date = iso,
+                isCompleted = nextCompleted,
+                completedAt = if (nextCompleted) System.currentTimeMillis() else null
+            )
+            db.taskLogDao().insert(log)
+            return
+        }
         val nextCompleted = task.status != "COMPLETED"
         db.taskDao().update(
             task.copy(
@@ -161,6 +185,7 @@ class DayFormRepository(
     suspend fun deleteTask(task: TaskEntity) {
         db.withTransaction {
             db.subtaskDao().deleteForTask(task.id)
+            db.taskLogDao().deleteForTask(task.id)
             db.taskDao().delete(task)
         }
     }
@@ -313,6 +338,7 @@ class DayFormRepository(
             habits = db.habitDao().getAllOnce(),
             habitLogs = db.habitLogDao().getAllOnce(),
             tasks = db.taskDao().getAllOnce(),
+            taskLogs = db.taskLogDao().getAllOnce(),
             subtasks = db.subtaskDao().getAllOnce(),
             routines = db.routineDao().getAllOnce(),
             routineSteps = db.routineStepDao().getAllOnce(),
@@ -345,6 +371,7 @@ class DayFormRepository(
             db.habitDao().clearAll()
             db.habitLogDao().clearAll()
             db.taskDao().clearAll()
+            db.taskLogDao().clearAll()
             db.subtaskDao().clearAll()
             db.routineDao().clearAll()
             db.routineStepDao().clearAll()
@@ -369,6 +396,7 @@ class DayFormRepository(
             db.habitDao().insertAll(bundle.habits)
             db.habitLogDao().insertAll(bundle.habitLogs)
             db.taskDao().insertAll(bundle.tasks)
+            db.taskLogDao().insertAll(bundle.taskLogs)
             db.subtaskDao().insertAll(bundle.subtasks)
             db.routineDao().insertAll(bundle.routines)
             db.routineStepDao().insertAll(bundle.routineSteps)
@@ -395,6 +423,7 @@ class DayFormRepository(
         val habits = db.habitDao().getAllOnce()
         val logs = db.habitLogDao().getAllOnce()
         val tasks = db.taskDao().getAllOnce()
+        val tLogs = db.taskLogDao().getAllOnce()
         val sessions = db.timerSessionDao().getAllOnce()
         return buildString {
             appendLine("Type,Title,Date,Status,Value,Notes")
@@ -409,7 +438,18 @@ class DayFormRepository(
                 }
             }
             tasks.forEach { t ->
-                appendLine("Task,\"${t.title.replace("\"", "\"\"")}\",${t.dueDate ?: ""},${t.status},${t.priority},\"${t.notes.replace("\"", "\"\"")}\"")
+                if (t.isRecurring) {
+                    val recLogs = tLogs.filter { it.taskId == t.id }
+                    if (recLogs.isEmpty()) {
+                        appendLine("RecurringTask,\"${t.title.replace("\"", "\"\"")}\",${t.dueDate ?: ""},${t.status},${t.priority},\"${t.notes.replace("\"", "\"\"")}\"")
+                    } else {
+                        recLogs.forEach { l ->
+                            appendLine("RecurringTaskLog,\"${t.title.replace("\"", "\"\"")}\",${l.date},${if (l.isCompleted) "Completed" else "Pending"},${t.priority},\"${t.notes.replace("\"", "\"\"")}\"")
+                        }
+                    }
+                } else {
+                    appendLine("Task,\"${t.title.replace("\"", "\"\"")}\",${t.dueDate ?: ""},${t.status},${t.priority},\"${t.notes.replace("\"", "\"\"")}\"")
+                }
             }
             sessions.forEach { s ->
                 appendLine("Timer,\"${s.linkedLabel ?: s.mode}\",${s.date},Completed,${s.durationSeconds}s,")

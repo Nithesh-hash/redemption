@@ -10,6 +10,7 @@ import com.dayform.app.data.local.HabitLogEntity
 import com.dayform.app.data.local.RoutineEntity
 import com.dayform.app.data.local.RoutineLogEntity
 import com.dayform.app.data.local.TaskEntity
+import com.dayform.app.data.local.TaskLogEntity
 import com.dayform.app.data.local.TimerSessionEntity
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
@@ -34,6 +35,16 @@ data class HabitStats(
     val completedCount: Int,
     val missedCount: Int,
     val completionRate: Float // 0f..1f, 0f when scheduledCount == 0
+)
+
+data class RecurringTaskStats(
+    val taskId: Long,
+    val currentStreak: Int,
+    val bestStreak: Int,
+    val scheduledCount: Int,
+    val completedCount: Int,
+    val missedCount: Int,
+    val completionRate: Float
 )
 
 data class DayActivitySummary(
@@ -239,6 +250,90 @@ object AnalyticsEngine {
         )
     }
 
+    fun isTaskCompletedOnDate(
+        task: TaskEntity,
+        date: LocalDate,
+        taskLogsByTaskAndDate: Map<Pair<Long, String>, TaskLogEntity>
+    ): Boolean {
+        if (!task.isRecurring) return task.status == "COMPLETED"
+        return taskLogsByTaskAndDate[task.id to DayFormClock.formatIso(date)]?.isCompleted == true
+    }
+
+    fun computeRecurringTaskStats(
+        task: TaskEntity,
+        taskLogs: List<TaskLogEntity>,
+        today: LocalDate,
+        journeyStartOnly: Boolean = false
+    ): RecurringTaskStats {
+        if (!task.isRecurring || task.status == "ARCHIVED") {
+            return RecurringTaskStats(task.id, 0, 0, 0, 0, 0, 0f)
+        }
+        val logMap = taskLogs.filter { it.taskId == task.id }.associateBy { it.date }
+        val start = task.dueDate?.let { runCatching { DayFormClock.parseIso(it) }.getOrNull() } ?: today
+        val effectiveStart = if (journeyStartOnly && start.isBefore(DayFormClock.JOURNEY_START_2027)) {
+            DayFormClock.JOURNEY_START_2027
+        } else {
+            start
+        }
+        if (today.isBefore(effectiveStart)) {
+            return RecurringTaskStats(task.id, 0, 0, 0, 0, 0, 0f)
+        }
+
+        var scheduledCount = 0
+        var completedCount = 0
+        var missedCount = 0
+        var runningStreak = 0
+        var bestStreak = 0
+
+        var cursor = effectiveStart
+        while (!cursor.isAfter(today)) {
+            if (isTaskScheduledOn(task, cursor)) {
+                val done = logMap[DayFormClock.formatIso(cursor)]?.isCompleted == true
+                if (cursor.isBefore(today) || done) {
+                    scheduledCount++
+                }
+                if (done) {
+                    completedCount++
+                    runningStreak++
+                    if (runningStreak > bestStreak) bestStreak = runningStreak
+                } else if (cursor.isBefore(today)) {
+                    missedCount++
+                    runningStreak = 0
+                }
+            }
+            cursor = cursor.plusDays(1)
+        }
+
+        var currentStreak = 0
+        var backCursor = today
+        var checkedToday = false
+        while (!backCursor.isBefore(effectiveStart)) {
+            if (isTaskScheduledOn(task, backCursor)) {
+                val done = logMap[DayFormClock.formatIso(backCursor)]?.isCompleted == true
+                if (done) {
+                    currentStreak++
+                } else if (!checkedToday && backCursor == today) {
+                    // Today is still pending
+                } else {
+                    break
+                }
+            }
+            checkedToday = true
+            backCursor = backCursor.minusDays(1)
+        }
+
+        val rate = if (scheduledCount == 0) 0f else completedCount.toFloat() / scheduledCount.toFloat()
+        return RecurringTaskStats(
+            taskId = task.id,
+            currentStreak = currentStreak,
+            bestStreak = bestStreak,
+            scheduledCount = scheduledCount,
+            completedCount = completedCount,
+            missedCount = missedCount,
+            completionRate = rate
+        )
+    }
+
     fun summarizeDay(
         date: LocalDate,
         today: LocalDate,
@@ -246,9 +341,11 @@ object AnalyticsEngine {
         habitLogs: List<HabitLogEntity>,
         tasks: List<TaskEntity>,
         routines: List<RoutineEntity>,
-        routineLogs: List<RoutineLogEntity>
+        routineLogs: List<RoutineLogEntity>,
+        taskLogs: List<TaskLogEntity> = emptyList()
     ): DayActivitySummary {
         val logMap = habitLogs.associateBy { it.habitId to it.date }
+        val taskLogMap = taskLogs.associateBy { it.taskId to it.date }
         val routineLogMap = routineLogs.associateBy { it.routineId to it.date }
         val dateIso = DayFormClock.formatIso(date)
 
@@ -277,7 +374,7 @@ object AnalyticsEngine {
 
         tasks.filter { isTaskScheduledOn(it, date) }.forEach { task ->
             totalScheduled++
-            val isCompleted = task.status == "COMPLETED"
+            val isCompleted = isTaskCompletedOnDate(task, date, taskLogMap)
             when {
                 isCompleted && !date.isAfter(today) -> completed++
                 date.isBefore(today) && !isCompleted -> missed++
@@ -312,7 +409,7 @@ object AnalyticsEngine {
     }
 
     fun isTaskOverdue(task: TaskEntity, today: LocalDate): Boolean {
-        if (task.status == "COMPLETED" || task.status == "ARCHIVED") return false
+        if (task.isRecurring || task.status == "COMPLETED" || task.status == "ARCHIVED") return false
         val due = task.dueDate?.let { runCatching { DayFormClock.parseIso(it) }.getOrNull() } ?: return false
         return due.isBefore(today)
     }
@@ -325,7 +422,8 @@ object AnalyticsEngine {
         tasks: List<TaskEntity>,
         routineLogs: List<RoutineLogEntity>,
         timerSessions: List<TimerSessionEntity>,
-        categories: List<CategoryEntity>
+        categories: List<CategoryEntity>,
+        taskLogs: List<TaskLogEntity> = emptyList()
     ): YearInReviewSummary {
         val start = LocalDate.of(year, 1, 1)
         val end = minOf(today, LocalDate.of(year, 12, 31))
@@ -349,14 +447,20 @@ object AnalyticsEngine {
             val d = runCatching { DayFormClock.parseIso(it.date) }.getOrNull()
             d != null && !d.isBefore(start) && !d.isAfter(end) && it.isCompleted
         }
-        val yearTasksCompleted = tasks.filter { task ->
-            if (task.status != "COMPLETED") return@filter false
+        val yearOneTimeTasksCompleted = tasks.filter { task ->
+            if (task.isRecurring || task.status != "COMPLETED") return@filter false
             val d = task.dueDate?.let { runCatching { DayFormClock.parseIso(it) }.getOrNull() }
                 ?: task.completedAt?.let {
                     java.time.Instant.ofEpochMilli(it).atZone(DayFormClock.ASIA_KOLKATA).toLocalDate()
                 }
             d != null && !d.isBefore(start) && !d.isAfter(end)
         }
+        val yearRecurringTaskLogs = taskLogs.filter {
+            val d = runCatching { DayFormClock.parseIso(it.date) }.getOrNull()
+            d != null && !d.isBefore(start) && !d.isAfter(end) && it.isCompleted
+        }
+        val totalTasksDoneCount = yearOneTimeTasksCompleted.size + yearRecurringTaskLogs.size
+
         val yearRoutinesCompleted = routineLogs.filter {
             val d = runCatching { DayFormClock.parseIso(it.date) }.getOrNull()
             d != null && !d.isBefore(start) && !d.isAfter(end) && it.isCompleted
@@ -366,19 +470,32 @@ object AnalyticsEngine {
             d != null && !d.isBefore(start) && !d.isAfter(end)
         }.sumOf { it.durationSeconds } / 60
 
-        val bestStreak = habits.maxOfOrNull {
-            computeHabitStats(it, habitLogs, end, journeyStartOnly = true).bestStreak
-        } ?: 0
+        val bestStreak = maxOf(
+            habits.maxOfOrNull { computeHabitStats(it, habitLogs, end, journeyStartOnly = true).bestStreak } ?: 0,
+            tasks.filter { it.isRecurring }.maxOfOrNull { computeRecurringTaskStats(it, taskLogs, end, journeyStartOnly = true).bestStreak } ?: 0
+        )
 
         val totalHabitScheduled = habits.sumOf {
             computeHabitStats(it, habitLogs, end, journeyStartOnly = true).scheduledCount
         }
-        val consistency = if (totalHabitScheduled == 0) 0 else {
-            ((yearHabitLogs.size.toFloat() / totalHabitScheduled.toFloat()) * 100f).roundToInt().coerceIn(0, 100)
+        val totalRecurringTaskScheduled = tasks.filter { it.isRecurring }.sumOf {
+            computeRecurringTaskStats(it, taskLogs, end, journeyStartOnly = true).scheduledCount
+        }
+        val oneTimeTasksInRange = tasks.count { task ->
+            if (task.isRecurring || task.status == "ARCHIVED") return@count false
+            val d = task.dueDate?.let { runCatching { DayFormClock.parseIso(it) }.getOrNull() }
+            d != null && !d.isBefore(start) && !d.isAfter(end)
+        }
+        val totalScheduledAll = totalHabitScheduled + totalRecurringTaskScheduled + oneTimeTasksInRange
+        val totalCompletedAll = yearHabitLogs.size + totalTasksDoneCount
+        val consistency = if (totalScheduledAll == 0) 0 else {
+            ((totalCompletedAll.toFloat() / totalScheduledAll.toFloat()) * 100f).roundToInt().coerceIn(0, 100)
         }
 
         val activeDates = buildSet {
             yearHabitLogs.forEach { add(it.date) }
+            yearRecurringTaskLogs.forEach { add(it.date) }
+            yearOneTimeTasksCompleted.forEach { t -> t.dueDate?.let { add(it) } }
             yearRoutinesCompleted.forEach { add(it.date) }
             timerSessions.filter {
                 val d = runCatching { DayFormClock.parseIso(it.date) }.getOrNull()
@@ -389,12 +506,17 @@ object AnalyticsEngine {
         val catMap = categories.associateBy { it.id }
         val categoryCounts = mutableMapOf<String, Int>()
         val habitMap = habits.associateBy { it.id }
+        val taskMap = tasks.associateBy { it.id }
         yearHabitLogs.forEach { log ->
             val catName = habitMap[log.habitId]?.categoryId?.let { catMap[it]?.name } ?: return@forEach
             categoryCounts[catName] = (categoryCounts[catName] ?: 0) + 1
         }
-        yearTasksCompleted.forEach { task ->
+        yearOneTimeTasksCompleted.forEach { task ->
             val catName = task.categoryId?.let { catMap[it]?.name } ?: return@forEach
+            categoryCounts[catName] = (categoryCounts[catName] ?: 0) + 1
+        }
+        yearRecurringTaskLogs.forEach { log ->
+            val catName = taskMap[log.taskId]?.categoryId?.let { catMap[it]?.name } ?: return@forEach
             categoryCounts[catName] = (categoryCounts[catName] ?: 0) + 1
         }
         val topCategory = categoryCounts.maxByOrNull { it.value }?.key
@@ -404,23 +526,27 @@ object AnalyticsEngine {
             val m = DayFormClock.parseIso(it.date).month
             monthCounts[m] = (monthCounts[m] ?: 0) + 1
         }
-        yearTasksCompleted.forEach { t ->
+        yearOneTimeTasksCompleted.forEach { t ->
             val d = t.dueDate?.let { runCatching { DayFormClock.parseIso(it) }.getOrNull() }
             if (d != null) monthCounts[d.month] = (monthCounts[d.month] ?: 0) + 1
+        }
+        yearRecurringTaskLogs.forEach { l ->
+            val m = DayFormClock.parseIso(l.date).month
+            monthCounts[m] = (monthCounts[m] ?: 0) + 1
         }
         val bestMonth = monthCounts.maxByOrNull { it.value }
 
         val milestones = buildList {
             if (yearHabitLogs.isNotEmpty()) add("Logged ${yearHabitLogs.size} genuine habit completions")
-            if (yearTasksCompleted.isNotEmpty()) add("Completed ${yearTasksCompleted.size} tasks")
-            if (bestStreak >= 7) add("Achieved a $bestStreak-day habit streak")
+            if (totalTasksDoneCount > 0) add("Completed $totalTasksDoneCount tasks")
+            if (bestStreak >= 7) add("Achieved a $bestStreak-day streak")
             if (yearTimerMinutes >= 60) add("Focused for $yearTimerMinutes minutes")
             if (yearRoutinesCompleted.isNotEmpty()) add("Finished ${yearRoutinesCompleted.size} routines")
         }
 
         return YearInReviewSummary(
             habitsCompleted = yearHabitLogs.size,
-            tasksCompleted = yearTasksCompleted.size,
+            tasksCompleted = totalTasksDoneCount,
             routinesCompleted = yearRoutinesCompleted.size,
             focusMinutes = yearTimerMinutes,
             bestStreak = bestStreak,
